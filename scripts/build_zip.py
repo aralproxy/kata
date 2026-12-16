@@ -40,6 +40,7 @@ PYTHON_FILES = [
 NODE_FILES = [
     "nodejs/index.js",
     "nodejs/package.json",
+    ".env.example",
     "web",
     "assets",
     "README.md",

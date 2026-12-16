@@ -23,7 +23,7 @@
 | نسخه | فایل | فایل‌های ریشه بعد از آنزیپ |
 | --- | --- | --- |
 | پایتون | `releases/kata-panel-python-server.zip` | `app.py`, `main.py`, `requirements.txt`, `kata/`, `web/`, `assets/` |
-| Node.js | `releases/kata-panel-nodejs-server.zip` | `index.js`, `package.json`, `web/`, `assets/` |
+| Node.js | `releases/kata-panel-nodejs-server.zip` | `index.js`, `package.json`, `.env.example`, `web/`, `assets/` |
 
 در `control.katabump.com` → تب **Files**:
 1. زیپ را آپلود کنید.
@@ -35,12 +35,14 @@
 ## ۳) Startup
 
 - **پایتون:** در تب **Startup** مقدار **PY FILE** به‌صورت پیش‌فرض `app.py` است. وابستگی‌ها از `requirements.txt` خودکار نصب می‌شوند.
-- **Node.js:** نقطه ورود `index.js` است و `package.json` اسکریپت `start` را دارد. هیچ وابستگی npm لازم نیست.
+- **Node.js:** نقطه ورود `index.js` است و `package.json` اسکریپت `start` را دارد. هیچ وابستگی npm لازم نیست. هر دو نسخه فایل `.env` را می‌خوانند.
+
+> **مهم برای Node.js:** پنل بلافاصله بعد از استارت روی پورت عمومی (`SERVER_PORT` یا پورت داخل `.env`) بالا می‌آید و دانلود `sing-box` در پس‌زمینه انجام می‌شود. اگر پنل باز نمی‌شود، در تب Startup مقدار **JS FILE** باید `index.js` باشد و پورت عمومی در لاگ کنسول چاپ شود (`port=... (from SERVER_PORT)`).
 
 ## ۴) Start و اولین ورود
 
 1. در تب **Console** دکمه **Start** را بزنید.
-2. در اولین اجرا پنل `sing-box` نسخه `1.11.15` را از GitHub دانلود و در `data/bin/sing-box` نصب می‌کند. چند ثانیه صبر کنید. در لاگ باید خطوطی شبیه این ببینید:
+2. در اولین اجرا پنل `sing-box` نسخه `1.11.15` را از GitHub دانلود و در `data/bin/sing-box` نصب می‌کند. چند ثانیه صبر کنید. در نسخه Node.js پنل همان لحظه باز می‌شود و هسته در پس‌زمینه آماده می‌شود (چند دقیقه در اولین اجرا). در لاگ باید خطوطی شبیه این ببینید:
 
 ```text
 [kata] downloading sing-box 1.11.15 (amd64) ...
@@ -111,7 +113,7 @@ http://SERVER_IP:PORT
 
 ## ۶) فایل `.env` (اختیاری)
 
-در ریشه `/home/container` یک فایل `.env` بسازید:
+در ریشه `/home/container` یک فایل `.env` بسازید (در هر دو نسخه پایتون و Node.js خوانده می‌شود):
 
 ```env
 KATA_OWNER_USERNAME=admin
@@ -121,6 +123,8 @@ KATA_HY2_SNI=www.google.com
 KATA_SHADOWTLS_SNI=www.microsoft.com
 KATA_RENEW_DAYS=4
 ```
+
+اگر پنل پورت عمومی را خودکار تشخیص نداد، خط `SERVER_PORT=پورت‌عمومی` را به `.env` اضافه کنید. خط `# PORT=3000` در `.env.example` کامنت است؛ آن را بدون تغییر رها کنید.
 
 بعد از هر تغییر در `.env`، سرور را از تب **Console** دوباره Restart کنید.
 
@@ -141,6 +145,7 @@ KATA_RENEW_DAYS=4
 | --- | --- | --- |
 | `Your app.py file was not found` | فایل‌ها داخل پوشه اضافه‌اند یا زیپ اشتباه آپلود شده | محتویات را به ریشه `/home/container` منتقل کنید یا از زیپ‌های `releases/` استفاده کنید |
 | `Cannot find module` یا خطای اجرای Node | فایل‌ها در ریشه نیستند | `index.js` و `package.json` باید مستقیم در `/home/container` باشند |
+| نسخه Node.js استارت می‌شود ولی پنل باز نمی‌شود | `JS FILE` اشتباه است یا پورت عمومی تشخیص داده نشده | JS FILE را `index.js` بگذارید؛ در کنسول خط `listening on 0.0.0.0:PORT` را ببینید. اگر پورت اشتباه بود، `SERVER_PORT=پورت‌عمومی` را در `.env` بگذارید و Restart کنید |
 | `sing-box download failed` | دسترسی به GitHub قطع است یا دیسک پر است | از پنل دوباره Restart کنید؛ یا `sing-box` را دستی در `data/bin/sing-box` بگذارید و `KATA_SINGBOX_BINARY` را تنظیم کنید |
 | پنل باز می‌شود ولی کانفیگ وصل نمی‌شود | هسته اجرا نشده یا پورت اشتباه است | در صفحه Katabump وضعیت «هسته محلی» باید `RUNNING` باشد. لاگ `data/sing-box.log` و کنسول را ببینید |
 | `Wrong username or password` | رمز عوض شده | با حذف `data/` به حالت `admin/admin` برگردید (داده‌ها پاک می‌شود) |

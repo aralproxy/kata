@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const https = require('https');
 const { spawn, spawnSync } = require('child_process');
 
 const VERSION = '1.0.0';
@@ -38,17 +39,46 @@ const DATA_DIR = process.env.KATA_DATA_DIR
   : path.join(process.cwd(), 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
+function loadDotEnv() {
+  const files = [path.join(ROOT, '.env'), path.join(process.cwd(), '.env'), path.join(ROOT, '..', '.env')];
+  const seen = new Set();
+  for (const file of files) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    try {
+      if (!fs.existsSync(file)) continue;
+      for (const rawLine of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+        let line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        if (line.startsWith('export ')) line = line.slice(7).trim();
+        const eq = line.indexOf('=');
+        if (eq < 1) continue;
+        const key = line.slice(0, eq).trim();
+        let value = line.slice(eq + 1).trim();
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+        else { const hash = value.indexOf(' #'); if (hash >= 0) value = value.slice(0, hash).trim(); }
+        if (key && process.env[key] === undefined) process.env[key] = value;
+      }
+      console.log(`[kata] loaded .env: ${file}`);
+    } catch (err) {
+      console.error(`[kata] cannot read ${file}:`, err.message);
+    }
+  }
+}
+loadDotEnv();
+
 function detectPort() {
   for (const name of ['SERVER_PORT', 'PORT', 'ALLOCATION_PORT', 'NODE_PORT', 'KATA_PORT']) {
     const raw = String(process.env[name] || '').trim();
     if (/^\d+$/.test(raw)) {
       const port = parseInt(raw, 10);
-      if (port > 0 && port < 65536) return port;
+      if (port > 0 && port < 65536) return { port, from: name };
     }
   }
-  return 3000;
+  return { port: 3000, from: 'default' };
 }
-const PORT = detectPort();
+const DETECTED = detectPort();
+const PORT = DETECTED.port;
 const HOST = process.env.HOST || '0.0.0.0';
 const RENEW_DAYS = Math.max(1, parseInt(process.env.KATA_RENEW_DAYS || '4', 10) || 4);
 const PLAN = { name: 'Free', ram_mb: 308, disk_mb: 716, cpu_percent: 25, renew_days: RENEW_DAYS, max_locations: 128, local_core: true, scanner: false, tunnel: false };
@@ -413,14 +443,29 @@ function archName() {
   const m = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : process.arch === 'arm' ? 'armv7' : 'amd64';
   return m;
 }
-async function download(url, dest, redirects = 0) {
-  const res = await fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'kata-panel' } });
-  if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get('location') && redirects < 5) {
-    return download(new URL(res.headers.get('location'), url).toString(), dest, redirects + 1);
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  fs.writeFileSync(dest, buf);
+function download(url, dest, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try { parsed = new URL(url); } catch (err) { reject(err); return; }
+    const mod = parsed.protocol === 'http:' ? http : https;
+    const req = mod.get(parsed, { headers: { 'User-Agent': 'kata-panel' }, timeout: 120000 }, (res) => {
+      const status = res.statusCode || 0;
+      const location = res.headers.location;
+      if ([301, 302, 303, 307, 308].includes(status) && location && redirects < 5) {
+        res.resume();
+        download(new URL(location, url).toString(), dest, redirects + 1).then(resolve, reject);
+        return;
+      }
+      if (status !== 200) { res.resume(); reject(new Error(`HTTP ${status}`)); return; }
+      const out = fs.createWriteStream(dest);
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve()));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('download timed out')));
+    req.on('error', reject);
+  });
 }
 async function ensureBinary() {
   if (binFound && fs.existsSync(binFound)) return binFound;
@@ -460,7 +505,7 @@ async function ensureBinary() {
     return BIN_PATH;
   } catch (err) {
     console.error('[kata] sing-box download failed:', err.message);
-    binChecked = true;
+    binChecked = false;
     return binaryPath();
   }
 }
@@ -1516,10 +1561,11 @@ function choosePort(chunk, internalPort) {
   return ROUTES.ss;
 }
 function startMux(internalPort) {
+  const H2_PREFACE = 'PRI * HTTP/2.0\r\n\r\n';
   const server = net.createServer((socket) => {
     socket.on('error', () => {});
-    socket.once('data', (chunk) => {
-      socket.pause();
+    let chunk = Buffer.alloc(0);
+    const route = () => {
       const port = choosePort(chunk, internalPort);
       if (!port) {
         try { socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); } catch {}
@@ -1535,7 +1581,19 @@ function startMux(internalPort) {
       upstream.on('error', () => { try { socket.destroy(); } catch {} });
       socket.on('close', () => { try { upstream.destroy(); } catch {} });
       upstream.on('close', () => { try { socket.destroy(); } catch {} });
-    });
+    };
+    const onData = (data) => {
+      chunk = chunk.length ? Buffer.concat([chunk, data]) : data;
+      const text = chunk.toString('latin1', 0, Math.min(chunk.length, 24));
+      // Wait for the whole HTTP header block (or the full HTTP/2 preface) so
+      // the path can be routed even when the client splits the first packet.
+      if (isHttpVerb(chunk) && chunk.indexOf('\r\n\r\n') < 0 && chunk.length < 16384) return;
+      if (chunk.length < 24 && H2_PREFACE.startsWith(text)) return;
+      socket.removeListener('data', onData);
+      socket.pause();
+      route();
+    };
+    socket.on('data', onData);
   });
   server.on('error', (err) => {
     console.error(`[kata] cannot listen on ${HOST}:${PORT} (${err.message})`);
@@ -1546,15 +1604,34 @@ function startMux(internalPort) {
 }
 
 /* ------------------------------------------------------------------ boot */
+let coreWarming = false;
+async function warmCore() {
+  if (coreWarming) return;
+  coreWarming = true;
+  try {
+    await ensureBinary();
+    await applyRuntime();
+  } catch (err) {
+    console.error('[kata] core warm-up failed:', err.message);
+  } finally {
+    coreWarming = false;
+  }
+}
+function coreRunning() {
+  return !!(coreProc && coreProc.exitCode === null && !coreProc.killed);
+}
+
 async function main() {
+  console.log(`[kata] boot: node=${process.version}, data=${DATA_DIR}, port=${PORT} (from ${DETECTED.from})`);
   bootstrap();
-  await ensureBinary();
-  await applyRuntime();
   const httpServer = http.createServer((req, res) => { handleHttp(req, res); });
+  httpServer.on('error', (err) => { console.error('[kata] panel http error:', err.message); process.exit(1); });
   httpServer.listen(0, '127.0.0.1', () => {
     const internalPort = httpServer.address().port;
     console.log(`[kata] KATA Panel ${VERSION} (${EDITION}) listening on ${HOST}:${PORT} — data=${DATA_DIR}`);
     startMux(internalPort);
+    // Start the local sing-box core in the background so the panel opens right away.
+    warmCore();
   });
   setInterval(() => {
     // Keep users' expiry/limit status and the local core in sync.
@@ -1565,9 +1642,12 @@ async function main() {
       if (computed !== user.status) { user.status = computed; user.last_status_change = nowIso(); statusChanged = true; }
     }
     if (statusChanged) { saveDb(); applyRuntime().catch(() => {}); }
+    if (!coreRunning() && !coreWarming) warmCore();
   }, 30000).unref();
   const shutdown = () => { try { stopCore(); } catch {} saveDbNow(); process.exit(0); };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
-main().catch((err) => { console.error('[kata] fatal:', err); process.exit(1); });
+process.on('uncaughtException', (err) => { console.error('[kata] uncaught:', err && err.stack ? err.stack : err); });
+process.on('unhandledRejection', (err) => { console.error('[kata] unhandled:', err && err.stack ? err.stack : err); });
+main().catch((err) => { console.error('[kata] fatal:', err && err.stack ? err.stack : err); process.exit(1); });
