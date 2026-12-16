@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/
+data-*/
+.reference/
+.refs/
+.pytest_cache/
+dist/
+*.db
+*.sqlite3
+kata-agent/
+.DS_Store
