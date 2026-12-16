@@ -7,6 +7,8 @@ from kata.config import settings
 from kata.core.links import Endpoint
 from kata.db import Host, Inbound, User
 
+_AUTO = {"@auto", "@node"}
+
 
 def _stream(inbound: Inbound) -> dict[str, Any]:
     return inbound.stream_settings or {}
@@ -24,12 +26,16 @@ def _security(inbound: Inbound, host: Host | None) -> str:
     return str(stream.get("security") or inbound.security or "none").lower()
 
 
+def _is_auto(value: str | None) -> bool:
+    return value is None or value == "" or value in _AUTO
+
+
 def _transport_values(inbound: Inbound, host: Host | None) -> dict[str, str | None]:
     stream = _stream(inbound)
     network = _network(inbound)
     security = _security(inbound, host)
-    sni = host.sni if host and host.sni else None
-    host_header = host.host_header if host and host.host_header else None
+    sni = host.sni if host and host.sni and host.sni not in _AUTO else None
+    host_header = host.host_header if host and host.host_header and host.host_header not in _AUTO else None
     path = host.path if host and host.path else None
     service_name = None
     if network == "ws":
@@ -57,11 +63,10 @@ def _transport_values(inbound: Inbound, host: Host | None) -> dict[str, str | No
             host_header = hosts[0] if isinstance(hosts, list) and hosts else None
     tls_settings = stream.get("tlsSettings") or {}
     reality = stream.get("realitySettings") or {}
-    if not sni:
-        if security == "reality":
-            sni = reality.get("serverName")
-        else:
-            sni = tls_settings.get("serverName")
+    if security == "reality":
+        sni = sni or reality.get("serverName")
+    elif security == "tls":
+        sni = sni or tls_settings.get("serverName")
     return {
         "sni": sni,
         "host": host_header,
@@ -76,67 +81,125 @@ def _transport_values(inbound: Inbound, host: Host | None) -> dict[str, str | No
     }
 
 
-def _resolve_auto(value: str | None, default_address: str, node_address: str | None = None) -> str | None:
-    """Resolve @node / @auto placeholders.
-
-    In the KataBump edition the proxy runs on an external node, so @node first
-    resolves to the node bound to the inbound and only falls back to the panel's
-    configured default proxy address when no node exists.
-    """
+def _resolve_address(value: str | None, default_address: str, node_address: str | None = None) -> str | None:
     if value is None or value == "":
         return None
-    if value in {"@auto", "@node"}:
+    if value in _AUTO:
         return node_address or default_address
     return value
 
 
-def build_endpoints(user: User, inbounds: list[Inbound], server_address: str | None = None) -> list[Endpoint]:
-    default_address = server_address or settings.default_server_address
+def build_endpoints(
+    user: User,
+    inbounds: list[Inbound],
+    server_address: str | None = None,
+    public_host: str | None = None,
+    public_port: int | None = None,
+) -> list[Endpoint]:
+    default_address = public_host or server_address or settings.default_server_address
+    port_default = int(public_port or settings.port)
     creds = user.credentials or {}
     endpoints: list[Endpoint] = []
     for inbound in inbounds:
         if inbound.is_disabled:
             continue
+        proto = inbound.protocol.lower()
         active_hosts = [h for h in (inbound.hosts or []) if not h.is_disabled]
         node_address = inbound.node.address if inbound.node is not None else None
         base_address = node_address or default_address
-        # When an inbound has no explicit hosts, one implicit host is built from
-        # the inbound itself and the node (or default) address.
         rows: list[Host | None] = (
             sorted(active_hosts, key=lambda h: (h.priority, h.id)) if active_hosts else [None]
         )
+        blob = inbound.settings or {}
+        network = _network(inbound)
+        if proto == "hysteria2":
+            network = "udp"
+        elif proto in {"shadowtls", "socks", "http", "shadowsocks"}:
+            network = "tcp"
         for host in rows:
             details = _transport_values(inbound, host)
-            details["sni"] = _resolve_auto(details.get("sni"), default_address, node_address)
-            details["host"] = _resolve_auto(details.get("host"), default_address, node_address)
-            settings_blob = inbound.settings or {}
-            method = str(settings_blob.get("method") or "aes-256-gcm").lower()
+            address = (
+                _resolve_address(host.address, default_address, node_address)
+                if host is not None
+                else base_address
+            )
+            host_port = host.port if host is not None and host.port else 0
+            port = int(host_port or port_default)
+            security = _security(inbound, host)
+            sni = details["sni"]
+            if sni in _AUTO:
+                sni = default_address
+            uuid = creds.get("uuid")
+            password = None
+            username = None
+            method = None
             flow = None
-            flow_map = settings_blob.get("flow") if isinstance(settings_blob.get("flow"), dict) else None
+            flow_map = blob.get("flow") if isinstance(blob.get("flow"), dict) else None
             if flow_map and user.id is not None:
                 flow = flow_map.get(str(user.id))
             if not flow:
-                flow = settings_blob.get("user_flow") or None
+                flow = blob.get("user_flow") or None
+            obfs = None
+            obfs_password = None
+            service_name = details["service_name"]
+            path = details["path"]
+
+            if proto == "trojan":
+                password = creds.get("password")
+            elif proto == "shadowsocks":
+                method = str(blob.get("method") or "aes-256-gcm").lower()
+                password = str(blob.get("password") or "")
+                security = "none"
+                uuid = None
+            elif proto == "hysteria2":
+                security = "tls"
+                network = "udp"
+                password = creds.get("password")
+                obfs = "salamander"
+                obfs_password = str(blob.get("obfs_password") or "")
+                sni = str(blob.get("sni") or settings.hy2_sni)
+                uuid = None
+                path = None
+                service_name = None
+            elif proto == "shadowtls":
+                security = "tls"
+                network = "tcp"
+                password = str(creds.get("stls_password") or creds.get("password") or "")
+                sni = str(blob.get("sni") or settings.shadowtls_sni)
+                path = None
+                service_name = None
+                obfs = None
+            elif proto == "socks" or proto == "http":
+                security = "none"
+                network = "tcp"
+                username = user.username
+                password = creds.get("password")
+                uuid = None
+                path = None
+                service_name = None
             endpoints.append(
                 Endpoint(
                     remark=(host.remark if host else None) or inbound.remark or inbound.tag,
-                    address=_resolve_auto(host.address, default_address, node_address) if host else base_address,
-                    port=(host.port if host else None) or inbound.port,
-                    protocol=inbound.protocol,
-                    network=_network(inbound),
-                    security=_security(inbound, host),
-                    uuid=creds.get("uuid"),
-                    password=creds.get("password") if inbound.protocol == "trojan" else creds.get("ss_password"),
+                    address=address,
+                    port=port,
+                    protocol=proto,
+                    network=network,
+                    security=security,
+                    uuid=uuid,
+                    username=username,
+                    password=password,
                     method=method,
-                    sni=details["sni"],
+                    sni=sni,
                     host=details["host"],
-                    path=details["path"],
-                    service_name=details["service_name"],
+                    path=path,
+                    service_name=service_name,
                     flow=flow,
                     alpn=details["alpn"],
                     fingerprint=details["fingerprint"],
                     reality_public_key=details["reality_public_key"],
                     reality_short_id=details["reality_short_id"],
+                    obfs=obfs,
+                    obfs_password=obfs_password,
                 )
             )
     return endpoints

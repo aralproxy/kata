@@ -175,7 +175,18 @@ async def write_local_config(config: dict[str, Any]) -> bool:
 
 async def refresh_local_config(session: AsyncSession) -> bool:
     config = await collect_config_for_node(session, None)
-    return await write_local_config(config)
+    changed = await write_local_config(config)
+    # Keep the local sing-box core in sync with the panel database.
+    from kata.core.singbox import refresh_runtime
+
+    try:
+        await session.flush()
+        # Inbound settings may have been backfilled (obfs/ss passwords).
+        await session.commit()
+    except Exception:  # noqa: BLE001
+        pass
+    await refresh_runtime(session)
+    return changed
 
 
 __all__ = [

@@ -66,7 +66,28 @@ async def build_subscription(
     inbounds = await resolve_inbounds_for_user(session, user)
     status = effective_status(user)
     usable = status == "active"
-    endpoints = build_endpoints(user, inbounds, server_address) if usable else []
+    public_host = ""
+    public_port = settings.port
+    if request_base:
+        from urllib.parse import urlsplit
+
+        parsed = urlsplit(request_base)
+        public_host = parsed.hostname or ""
+        if parsed.port:
+            public_port = int(parsed.port)
+    if not public_host:
+        public_host = str(await get_setting(session, "panel_host", "") or "") or server_address
+    endpoints = (
+        build_endpoints(
+            user,
+            inbounds,
+            server_address,
+            public_host=public_host,
+            public_port=public_port,
+        )
+        if usable
+        else []
+    )
 
     if fmt == "clash":
         body = render_clash(endpoints)

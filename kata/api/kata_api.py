@@ -110,9 +110,12 @@ async def runtime_snapshot(session: AsyncSession, request: Request | None = None
         ) else f":{panel_port}"
         public_url = f"{panel_scheme}://{panel_host}{suffix}"
 
+    from kata.core.singbox import runtime_info
+
     return {
         "edition": EDITION,
         "version": __version__,
+        "core": runtime_info(),
         "plan": {
             "name": settings.plan_name,
             "ram_mb": settings.plan_ram_mb,
@@ -146,12 +149,12 @@ async def runtime_snapshot(session: AsyncSession, request: Request | None = None
             "panel_port": int(panel_port or settings.port),
             "listen_host": settings.host,
             "listen_port": settings.port,
-            "proxy_address": await get_setting(session, "server_address", settings.default_server_address),
+            "proxy_address": panel_host or await get_setting(session, "server_address", settings.default_server_address),
         },
         "notes": [
             "KataBump free plan: 308 MB RAM, 716 MB disk, 25% CPU, renew every 4 days.",
-            "This panel is a control plane: no Xray, tunnel, proxy or port scan runs on KataBump.",
-            "Bind inbounds to an external node and run the KATA node agent on your own server.",
+            "A local sing-box core runs inside the container and serves configs on the public port.",
+            "Protocols: VLESS WS/HTTPUpgrade/gRPC, VMess WS, Trojan WS, Hysteria2, ShadowTLS+VLESS, Shadowsocks, SOCKS5, HTTP proxy.",
         ],
     }
 

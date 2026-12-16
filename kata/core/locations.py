@@ -18,8 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kata.db import Host, Inbound, get_setting, set_setting
 
-# Public port used by configs on the external node (TLS edge).
-PUBLIC_PORTS: tuple[int, ...] = (443,)
+# Public port of the container (panel + proxy multiplexer).
+from kata.config import settings as _settings
+
+
+def public_ports() -> tuple[int, ...]:
+    return (_settings.port,)
 MAX_LOCATIONS = 128
 
 # Light default set for the free plan (12 countries instead of 50).
@@ -248,42 +252,40 @@ async def sync_location_hosts(session: AsyncSession) -> dict[str, int]:
     desired: dict[str, dict[str, Any]] = {}
     for index, (spec, inbound) in enumerate(specs):
         tag = str(spec["tag"])
-        desired[f"base:{tag}:443:tls"] = {
+        desired[f"base:{tag}:public"] = {
             "inbound_id": inbound.id,
             "remark": str(spec["remark"]),
             "address": AUTO_ADDRESS,
-            "port": 443,
-            "sni": AUTO_ADDRESS,
-            "host_header": AUTO_ADDRESS,
-            "path": _inbound_path(inbound),
-            "security": "tls",
-            "alpn": "http/1.1",
-            "fingerprint": str(spec["fingerprint"]),
+            "port": 0,
+            "sni": None,
+            "host_header": None,
+            "path": None,
+            "security": "none",
+            "alpn": None,
+            "fingerprint": None,
             "priority": index,
             "location": None,
-            "adopt_existing": True,
         }
     for loc_index, loc in enumerate(active_locations):
         code = str(loc["code"])
         title = f"{loc.get('flag') or ''} {loc['name']}".strip()
         address = loc.get("address") or AUTO_ADDRESS
-        sni = loc.get("sni") or loc.get("address") or AUTO_ADDRESS
+        sni = loc.get("sni") or None
         for index, (spec, inbound) in enumerate(specs):
             tag = str(spec["tag"])
-            desired[f"loc:{code}:{tag}:443:tls"] = {
+            desired[f"loc:{code}:{tag}:public"] = {
                 "inbound_id": inbound.id,
                 "remark": f"{title} | {spec['remark']}",
                 "address": address,
-                "port": 443,
+                "port": 0,
                 "sni": sni,
-                "host_header": sni,
-                "path": _inbound_path(inbound),
-                "security": "tls",
-                "alpn": "http/1.1",
-                "fingerprint": str(spec["fingerprint"]),
+                "host_header": None,
+                "path": None,
+                "security": "none",
+                "alpn": None,
+                "fingerprint": None,
                 "priority": 1000 + loc_index * 100 + index,
                 "location": code,
-                "adopt_existing": False,
             }
 
     created = updated = deleted = 0
@@ -301,24 +303,6 @@ async def sync_location_hosts(session: AsyncSession) -> dict[str, int]:
 
     for key, fields in desired.items():
         host = by_key.get(key)
-        if host is None and fields["adopt_existing"] and fields["location"] is None:
-            # Upgrade: the original 443/TLS host created by older versions is reused.
-            candidate = next(
-                (
-                    h
-                    for h in hosts
-                    if not h.auto_key
-                    and h.inbound_id == fields["inbound_id"]
-                    and (h.port == 443)
-                    and str(h.security or "").lower() == "tls"
-                ),
-                None,
-            )
-            if candidate is not None:
-                candidate.auto_key = key
-                by_key[key] = candidate
-                host = candidate
-                updated += 1
         if host is None:
             session.add(
                 Host(
@@ -338,9 +322,6 @@ async def sync_location_hosts(session: AsyncSession) -> dict[str, int]:
                 )
             )
             created += 1
-            continue
-        if fields["adopt_existing"] and fields["location"] is None:
-            # Leave the original host's user-visible fields alone; it already works.
             continue
         changed = False
         if host.remark != fields["remark"]:
@@ -388,7 +369,7 @@ async def locations_state(session: AsyncSession) -> dict[str, Any]:
     return {
         "multi_location": multi,
         "locations": locations,
-        "ports": list(PUBLIC_PORTS),
+        "ports": list(public_ports()),
         "per_location": per_location,
         "base_configs": per_location,
         "total_configs": per_location + per_location * len(enabled),
@@ -402,7 +383,7 @@ __all__ = [
     "DEFAULT_LOCATIONS",
     "LEGACY_DEFAULT_CODES",
     "MAX_LOCATIONS",
-    "PUBLIC_PORTS",
+    "public_ports",
     "default_locations",
     "is_legacy_default_locations",
     "load_locations_config",

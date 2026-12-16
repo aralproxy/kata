@@ -14,6 +14,7 @@ def new_credentials() -> dict[str, str]:
         "uuid": str(uuid.uuid4()),
         "password": secrets.token_urlsafe(18),
         "ss_password": secrets.token_urlsafe(18),
+        "stls_password": secrets.token_urlsafe(18),
     }
 
 

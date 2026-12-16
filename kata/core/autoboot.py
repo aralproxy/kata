@@ -3,11 +3,12 @@
 First boot creates:
   - the owner account (KATA_OWNER_USERNAME / KATA_OWNER_PASSWORD; both default
     to "admin")
-  - the "Kata Default" group with 12 ready-made configs (data only; nothing is
-    executed inside the KataBump container)
-  - one base host per config using the @node placeholder, so links follow the
-    external node you bind the inbound to
-  - one sample user with a working subscription path once a node is bound
+  - the "Kata Default" group with the local sing-box configs (VLESS WS,
+    VMess WS, VLESS HTTPUpgrade, VLESS gRPC, Trojan WS, Hysteria2, ShadowTLS,
+    Shadowsocks, SOCKS5 and HTTP proxy)
+  - one public-port host per config using the @auto placeholder (the address
+    and port people open the panel with)
+  - one sample user with a working subscription path
   - the 4-day renewal window
 """
 
@@ -42,7 +43,8 @@ from kata.security import hash_password
 
 logger = logging.getLogger("kata.autoboot")
 
-AUTO_ADDRESS = "@node"
+AUTO_ADDRESS = "@auto"
+DEFAULTS_SCHEMA = 2
 
 _DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 _SKIP_HOSTS = {
@@ -53,18 +55,16 @@ _SKIP_HOSTS = {
 }
 
 DEFAULT_INBOUNDS: tuple[dict[str, str | int], ...] = (
-    {"tag": "kata-vless-ws", "protocol": "vless", "port": 10001, "network": "ws", "prefix": "/ws/", "remark": "⚡ KATA VLESS WS", "fingerprint": "chrome"},
-    {"tag": "kata-vless-ws-2", "protocol": "vless", "port": 10002, "network": "ws", "prefix": "/stream/", "remark": "🚀 KATA VLESS WS 2", "fingerprint": "firefox"},
-    {"tag": "kata-trojan-ws", "protocol": "trojan", "port": 10003, "network": "ws", "prefix": "/live/", "remark": "🔥 KATA Trojan WS", "fingerprint": "safari"},
-    {"tag": "kata-vmess-ws", "protocol": "vmess", "port": 10004, "network": "ws", "prefix": "/gw/", "remark": "💎 KATA VMess WS", "fingerprint": "edge"},
-    {"tag": "kata-vless-hu", "protocol": "vless", "port": 10005, "network": "httpupgrade", "prefix": "/cdn/", "remark": "🌙 KATA VLESS HTTPUpgrade", "fingerprint": "ios"},
-    {"tag": "kata-vless-xhttp", "protocol": "vless", "port": 10006, "network": "xhttp", "prefix": "/xh/", "remark": "⚡ KATA VLESS XHTTP", "fingerprint": "chrome"},
-    {"tag": "kata-vmess-hu", "protocol": "vmess", "port": 10007, "network": "httpupgrade", "prefix": "/vh/", "remark": "💎 KATA VMess HTTPUpgrade", "fingerprint": "firefox"},
-    {"tag": "kata-vmess-xhttp", "protocol": "vmess", "port": 10008, "network": "xhttp", "prefix": "/vx/", "remark": "💎 KATA VMess XHTTP", "fingerprint": "edge"},
-    {"tag": "kata-trojan-hu", "protocol": "trojan", "port": 10009, "network": "httpupgrade", "prefix": "/th/", "remark": "🔥 KATA Trojan HTTPUpgrade", "fingerprint": "safari"},
-    {"tag": "kata-trojan-xhttp", "protocol": "trojan", "port": 10010, "network": "xhttp", "prefix": "/tx/", "remark": "🔥 KATA Trojan XHTTP", "fingerprint": "ios"},
-    {"tag": "kata-vless-ws-3", "protocol": "vless", "port": 10011, "network": "ws", "prefix": "/edge/", "remark": "🌊 KATA VLESS WS 3", "fingerprint": "chrome"},
-    {"tag": "kata-vless-hu-2", "protocol": "vless", "port": 10012, "network": "httpupgrade", "prefix": "/static/", "remark": "🌙 KATA VLESS HTTPUpgrade 2", "fingerprint": "firefox"},
+    {"tag": "kata-vless-ws", "protocol": "vless", "port": 10001, "network": "ws", "prefix": "/kata-ws/", "remark": "⚡ KATA VLESS WS"},
+    {"tag": "kata-vmess-ws", "protocol": "vmess", "port": 10002, "network": "ws", "prefix": "/kata-vmess/", "remark": "💎 KATA VMess WS"},
+    {"tag": "kata-vless-hu", "protocol": "vless", "port": 10003, "network": "httpupgrade", "prefix": "/kata-hu/", "remark": "🌙 KATA VLESS HTTPUpgrade"},
+    {"tag": "kata-vless-grpc", "protocol": "vless", "port": 10004, "network": "grpc", "prefix": "kata-grpc-", "remark": "🚀 KATA VLESS gRPC"},
+    {"tag": "kata-trojan-ws", "protocol": "trojan", "port": 10005, "network": "ws", "prefix": "/kata-trojan/", "remark": "🔥 KATA Trojan WS"},
+    {"tag": "kata-hysteria2", "protocol": "hysteria2", "port": 0, "network": "udp", "prefix": "", "remark": "⚡ KATA Hysteria2"},
+    {"tag": "kata-shadowtls", "protocol": "shadowtls", "port": 10007, "network": "tcp", "prefix": "", "remark": "🛡 KATA ShadowTLS + VLESS"},
+    {"tag": "kata-shadowsocks", "protocol": "shadowsocks", "port": 10008, "network": "tcp", "prefix": "", "remark": "💠 KATA Shadowsocks"},
+    {"tag": "kata-socks", "protocol": "socks", "port": 10009, "network": "tcp", "prefix": "", "remark": "🧦 KATA SOCKS5"},
+    {"tag": "kata-http", "protocol": "http", "port": 10010, "network": "tcp", "prefix": "", "remark": "🌐 KATA HTTP Proxy"},
 )
 
 
@@ -149,25 +149,36 @@ def _inbound_path(inbound: Inbound) -> str:
 
 
 def _build_default_inbound(spec: dict[str, str | int], port: int) -> Inbound:
+    protocol = str(spec["protocol"])
     network = str(spec["network"])
-    path = f"{spec['prefix']}{uuid.uuid4()}"
     stream: dict = {"network": network, "security": "none", "sockopt": {"tcpNoDelay": True}}
-    if network == "ws":
-        stream["wsSettings"] = {"path": path, "heartbeatPeriod": 30}
-    elif network == "httpupgrade":
-        stream["httpupgradeSettings"] = {"path": path}
-    elif network == "xhttp":
-        stream["xhttpSettings"] = {"path": path, "mode": "auto"}
     blob: dict = {}
-    if spec["protocol"] == "vless":
+    if network == "ws":
+        path = f"{spec['prefix']}{uuid.uuid4().hex[:12]}"
+        stream["wsSettings"] = {"path": path}
+    elif network == "httpupgrade":
+        path = f"{spec['prefix']}{uuid.uuid4().hex[:12]}"
+        stream["httpupgradeSettings"] = {"path": path}
+    elif network == "grpc":
+        stream["grpcSettings"] = {"serviceName": f"{spec['prefix']}{uuid.uuid4().hex[:8]}"}
+    if protocol == "vless":
         blob["decryption"] = "none"
+    elif protocol == "hysteria2":
+        stream["security"] = "tls"
+        blob["sni"] = settings.hy2_sni
+        blob["obfs_password"] = secrets.token_hex(8)
+    elif protocol == "shadowtls":
+        blob["sni"] = settings.shadowtls_sni
+    elif protocol == "shadowsocks":
+        blob["method"] = "aes-256-gcm"
+        blob["password"] = secrets.token_urlsafe(18)
     return Inbound(
         tag=str(spec["tag"]),
-        protocol=str(spec["protocol"]),
+        protocol=protocol,
         listen="127.0.0.1",
         port=port,
         network=network,
-        security="none",
+        security="tls" if protocol == "hysteria2" else "none",
         remark=str(spec["remark"]),
         settings=blob,
         stream_settings=stream,
@@ -199,38 +210,50 @@ async def _seed_content(session: AsyncSession, owner: Admin) -> None:
         for inbound in (await session.execute(select(Inbound))).scalars().unique().all()
     }
 
+    # Upgrade older default inbounds/hosts to the local-core layout once.
+    schema = int(await get_setting(session, "defaults_schema", 0) or 0)
+    if schema < DEFAULTS_SCHEMA and existing:
+        seed_ids = {inb.id for tag, inb in existing.items() if tag in {str(s["tag"]) for s in DEFAULT_INBOUNDS}}
+        for index, spec in enumerate(DEFAULT_INBOUNDS):
+            inbound = existing.get(str(spec["tag"]))
+            if inbound is None:
+                continue
+            port = int(spec["port"]) if int(spec["port"]) else settings.port
+            fresh = _build_default_inbound(spec, port)
+            inbound.protocol = fresh.protocol
+            inbound.listen = fresh.listen
+            inbound.port = fresh.port
+            inbound.network = fresh.network
+            inbound.security = fresh.security
+            inbound.settings = fresh.settings
+            inbound.stream_settings = fresh.stream_settings
+            inbound.node_id = None
+            session.add(inbound)
+        old_hosts = list((await session.execute(select(Host))).scalars().unique().all())
+        for host in old_hosts:
+            managed = bool(host.auto_key) and (host.auto_key.startswith("base:") or host.auto_key.startswith("loc:"))
+            legacy_seed = (
+                not host.auto_key
+                and host.inbound_id in seed_ids
+                and int(host.port or 0) == 443
+                and str(host.security or "").lower() == "tls"
+            )
+            if managed or legacy_seed:
+                await session.delete(host)
+        await session.flush()
+
     base_port = int(os.getenv("KATA_LOCAL_PROXY_PORT", "10001"))
     for index, spec in enumerate(DEFAULT_INBOUNDS):
         inbound = existing.get(str(spec["tag"]))
         if inbound is None:
-            inbound = _build_default_inbound(spec, base_port + index)
+            port = int(spec["port"]) if int(spec["port"]) else settings.port
+            inbound = _build_default_inbound(spec, port or (base_port + index))
             session.add(inbound)
             await session.flush()
             created.append(str(spec["tag"]))
         if inbound.id not in group_inbound_ids:
             await session.execute(insert(kata_group_inbounds).values(group_id=group.id, inbound_id=inbound.id))
             group_inbound_ids.add(inbound.id)
-
-        has_host = (
-            await session.execute(select(Host.id).where(Host.inbound_id == inbound.id).limit(1))
-        ).first()
-        if has_host is None:
-            session.add(
-                Host(
-                    inbound_id=inbound.id,
-                    remark=str(spec["remark"]),
-                    address=AUTO_ADDRESS,
-                    port=443,
-                    sni=AUTO_ADDRESS,
-                    host_header=AUTO_ADDRESS,
-                    path=_inbound_path(inbound),
-                    security="tls",
-                    alpn="http/1.1",
-                    fingerprint=str(spec["fingerprint"]),
-                    priority=0,
-                )
-            )
-            created.append(f"{spec['tag']}-host")
 
     from kata.core.locations import sync_location_hosts
 
@@ -296,6 +319,7 @@ async def auto_bootstrap(session: AsyncSession) -> None:
     owner_row = (await session.execute(select(Admin).order_by(Admin.id).limit(1))).scalar_one_or_none()
     if owner_row is not None:
         await _seed_content(session, owner_row)
+    await set_setting(session, "defaults_schema", DEFAULTS_SCHEMA)
     await set_setting(session, "bootstrapped", True)
 
 

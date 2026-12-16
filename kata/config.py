@@ -67,9 +67,11 @@ class Settings:
         self.renew_days: int = max(1, int(os.getenv("KATA_RENEW_DAYS", "4")))
         self.max_locations: int = 128
 
-        # This edition never executes a local Xray process or a tunnel.
-        self.local_core_enabled: bool = False
+        # Local sing-box core runs inside the container (control + proxy).
+        self.local_core_enabled: bool = True
         self.scanner_enabled: bool = False
+        self.hy2_sni: str = os.getenv("KATA_HY2_SNI", "www.google.com")
+        self.shadowtls_sni: str = os.getenv("KATA_SHADOWTLS_SNI", "www.microsoft.com")
 
         self.xray_config_path: Path = self.data_dir / "kata_core_config.json"
         self.database_url: str = self._resolve_database_url()

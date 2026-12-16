@@ -18,8 +18,11 @@ class Endpoint:
     network: str
     security: str
     uuid: str | None = None
+    username: str | None = None
     password: str | None = None
     method: str | None = None  # shadowsocks cipher
+    obfs: str | None = None
+    obfs_password: str | None = None
     sni: str | None = None
     host: str | None = None
     path: str | None = None
@@ -82,7 +85,7 @@ def build_link(ep: Endpoint) -> str | None:
         return "vmess://" + base64.b64encode(json.dumps(payload, ensure_ascii=False).encode()).decode()
 
     if ep.protocol == "trojan":
-        params = {"type": ep.network, "security": ep.security if ep.security != "none" else "tls"}
+        params = {"type": ep.network, "security": ep.security}
         if ep.sni:
             params["sni"] = ep.sni
         if ep.fingerprint:
@@ -100,6 +103,28 @@ def build_link(ep: Endpoint) -> str | None:
     if ep.protocol == "shadowsocks":
         userinfo = _b64(f"{ep.method or 'aes-256-gcm'}:{ep.password}")
         return f"ss://{userinfo}@{ep.address}:{ep.port}#{_q(ep.remark)}"
+
+    if ep.protocol == "hysteria2":
+        params = {}
+        if ep.sni:
+            params["sni"] = ep.sni
+        params["insecure"] = "1"
+        if ep.obfs:
+            params["obfs"] = ep.obfs
+        if ep.obfs_password:
+            params["obfs-password"] = ep.obfs_password
+        return f"hysteria2://{_q(ep.password)}@{ep.address}:{ep.port}?{urlencode(params, quote_via=quote)}#{_q(ep.remark)}"
+
+    if ep.protocol == "shadowtls":
+        params = {"sni": ep.sni or "www.microsoft.com", "version": "3"}
+        return f"shadowtls://{_q(ep.password)}@{ep.address}:{ep.port}?{urlencode(params, quote_via=quote)}#{_q(ep.remark)}"
+
+    if ep.protocol == "socks":
+        userinfo = _b64(f"{ep.username or ''}:{ep.password or ''}")
+        return f"socks://{userinfo}@{ep.address}:{ep.port}#{_q(ep.remark)}"
+
+    if ep.protocol == "http":
+        return f"http://{_q(ep.username)}:{_q(ep.password)}@{ep.address}:{ep.port}#{_q(ep.remark)}"
 
     return None
 
@@ -162,6 +187,23 @@ def build_clash_proxy(ep: Endpoint) -> dict[str, Any]:
             proxy["alpn"] = _split_alpn(ep.alpn)
     elif ep.protocol == "shadowsocks":
         proxy.update({"type": "ss", "cipher": ep.method or "aes-256-gcm", "password": ep.password})
+    elif ep.protocol == "hysteria2":
+        proxy.update(
+            {
+                "type": "hysteria2",
+                "password": ep.password,
+                "sni": ep.sni or "www.google.com",
+                "skip-cert-verify": True,
+            }
+        )
+        if ep.obfs:
+            proxy["obfs"] = ep.obfs
+            proxy["obfs-password"] = ep.obfs_password or ""
+        return proxy
+    elif ep.protocol == "socks":
+        proxy.update({"type": "socks5", "username": ep.username, "password": ep.password})
+    elif ep.protocol == "http":
+        proxy.update({"type": "http", "username": ep.username, "password": ep.password})
     else:
         return {}
 
@@ -235,6 +277,20 @@ def build_singbox_outbound(ep: Endpoint, tag: str) -> dict[str, Any]:
         outbound.update({"type": "trojan", "password": ep.password})
     elif ep.protocol == "shadowsocks":
         outbound.update({"type": "shadowsocks", "method": ep.method or "aes-256-gcm", "password": ep.password})
+    elif ep.protocol == "hysteria2":
+        outbound.update({"type": "hysteria2", "password": ep.password})
+        tls = True
+    elif ep.protocol == "socks":
+        outbound.update({"type": "socks", "username": ep.username, "password": ep.password})
+    elif ep.protocol == "http":
+        outbound.update({"type": "http", "username": ep.username, "password": ep.password})
+    else:
+        return outbound
+    if ep.protocol == "hysteria2":
+        outbound["obfs"] = {
+            "type": ep.obfs or "salamander",
+            "password": ep.obfs_password or "",
+        }
     if tls:
         tls_block: dict[str, Any] = {"enabled": True, "server_name": ep.sni or ep.host or ep.address}
         if ep.fingerprint:

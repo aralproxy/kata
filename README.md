@@ -1,138 +1,115 @@
-# KATA Panel — KataBump Edition
+# KATA Panel — KataBump Edition (Python و Node.js)
 
-پنل مدیریت کانفیگ و اشتراک Xray با ظاهر و ساختار [Aral-Panel](https://github.com/aralproxy/Aral-Panel)، که مخصوص **پلن رایگان KataBump** سبک‌سازی و تک‌پورت شده است.
+پنل کانفیگ با ظاهر و ۵ تم Aral / KATA، متناسب با پلن رایگان **katabump.com**.
+این پروژه در دو نسخه آماده است و کانفیگ‌ها بدون VPS بیرونی روی همان سرور Katabump کار می‌کنند:
 
-- **ظاهر:** همان طراحی Aral-Panel (مشکی / نارنجی آتشین / نئون سبز، فونت‌های Orbitron + JetBrains Mono + Vazirmatn، پس‌زمینه شطرنجی/گرید/اسکن، برش‌های گوشه‌دار و RTL کامل).
-- **تم‌ها:** ۵ تم هم‌خانواده در نوار بالا: `Aral Fire` (پیش‌فرض)، `Neon Toxin`، `Ice Blue`، `Violet Pulse` و `Mono Chrome`. انتخاب تم در مرورگر ذخیره می‌شود.
-- **معماری:** یک پروسه Python سبک روی همان **یک پورت عمومی** Katabump؛ SQLite در `./data`؛ بدون Docker، بدون nginx، بدون PostgreSQL.
+| نسخه | نوع سرور Katabump | فایل آماده آپلود | نقطه ورود |
+| --- | --- | --- | --- |
+| پایتون (اصلی) | Python | `releases/kata-panel-python-server.zip` | `app.py` |
+| Node.js | Node.js | `releases/kata-panel-nodejs-server.zip` | `index.js` + `package.json` |
 
-> **نکته مهم درباره قوانین KataBump:** طبق [سیاست استفاده منصفانه](https://legal.katabump.com/acceptable-use)، استفاده از هاست به‌عنوان ترافیک‌رله/پروکسی/VPN/تانل، اسکن پورت، فروش یا واگذاری منابع Katabump و چند سرویس رایگان با یک حساب ممنوع است. به همین دلیل این نسخه **فقط کنترل‌پلین** است: روی کانتینر Katabump هیچ Xray، تانل، پروکسی یا اسکنری اجرا نمی‌شود و کانفیگ‌ها به **نود بیرونی خودتان (VPS)** اشاره می‌کنند. پنل به‌صورت پیش‌فرض اسکنر IP و اجرای محلی Xray را ندارد.
+سورس Node.js در پوشه [`nodejs/`](nodejs) است. سورس پایتون در ریشه ریپو است.
+هر دو زیپ **مسطح** هستند؛ مستقیم در `/home/container` آنزیپ شوند تا فایل‌ها در ریشه قرار بگیرند.
 
-## تصاویر
+## پروتکل‌های پشتیبانی‌شده (پیش‌فرض فعال)
 
-![داشبورد KATA Panel](docs/screenshot-overview.png)
+- VLESS روی WS
+- VMess روی WS
+- VLESS روی HTTPUpgrade
+- VLESS روی gRPC
+- Trojan روی WS
+- Hysteria2 (روی UDP همان پورت عمومی، با obfs salamander و گواهی self-signed)
+- ShadowTLS v3 + VLESS
+- Shadowsocks (aes-256-gcm)
+- SOCKS5 با نام کاربری و رمز
+- HTTP Proxy با نام کاربری و رمز
 
-![صفحه Katabump و تم Ice Blue](docs/screenshot-theme-ice.png)
+روش اتصال مثل پروژه [parham-01/panel-vps](https://github.com/parham-01/panel-vps): یک پورت عمومی، یک هسته محلی `sing-box` و یک مسیریاب TCP که بر اساس مسیر/بایت اول هر اتصال، آن را به اینباند درست می‌فرستد.
+`sing-box` در اولین اجرا خودکار از GitHub دانلود و در `data/bin/sing-box` نصب می‌شود (حدود ۱۵ مگابایت).
 
-## امکانات
+## ورود پیش‌فرض
 
-- ورود مدیر با توکن امضاشده HMAC، نقش‌های مالک / مدیر / نماینده، سقف مصرف نماینده، کلید API با دسترسی read/write
-- مدیریت کاربران: سقف مصرف، انقضا، استراتژی ریست روزانه/هفتگی/ماهانه، `on_hold`، حذف خودکار، سقف دستگاه، یادداشت، ریست مصرف، ابطال لینک اشتراک
-- گروه‌ها (پلن‌ها) با رابطه چندبه‌چند با کاربران و اینباندها
-- اینباندهای Xray با پروتکل‌های `vless` / `vmess` / `trojan` / `shadowsocks` و شبکه‌های `tcp` / `ws` / `httpupgrade` / `grpc` / `xhttp` / `h2` و امنیت `none` / `tls` / `reality`
-- ۱۲ کانفیگ آماده پیش‌فرض (VLESS WS سه مدل، VLESS HTTPUpgrade دو مدل، VLESS XHTTP، VMess WS/HTTPUpgrade/XHTTP، Trojan WS/HTTPUpgrade/XHTTP) روی پورت ۴۴۳/TLS
-- هاست‌ها با آدرس `@node`: به‌صورت خودکار به آدرس نود بیرونی متصل به اینباند اشاره می‌کنند؛ قابل ویرایش دستی برای دامنه/SNI/مسیر اختصاصی
-- لوکیشن‌ها: کاتالوگ ۸۶ کشور، پیش‌فرض سبک ۱۲ کشور و حالت چندلوکیشنی خاموش (قابل روشن کردن تا ۱۲۸ لوکیشن)
-- نود بیرونی + عامل نود (agent) با امضای HMAC-SHA256: عامل روی VPS شما Xray را اجرا می‌کند، کانفیگ را از پنل می‌گیرد و مصرف را برمی‌گرداند
-- تولید اشتراک در قالب‌های `links` (Base64)، Clash/Mihomo، Sing-box و Xray JSON با هدرهای استاندارد و برندینگ هر مدیر
-- خروجی کامل Xray JSON برای هر نود و کانفیگ آماده Nginx لبه (TLS 443) برای VPS
-- **ویژه KataBump:** نمایش زنده مصرف RAM نسبت به ۳۰۸ مگابایت، مصرف دیسک نسبت به ۷۱۶ مگابایت، شمارشگر تمدید ۴روزه با هشدار کمتر از ۲۴ ساعت، دکمه «تمدید کردم (+۴ روز)»، صفحه راهنما و قوانین Katabump
-- رابط کاربری فارسی، واکنش‌گرا و بدون مرحله build
+نام کاربری: `admin` — رمز عبور: `admin`
+بعد از اولین ورود از **تنظیمات** رمز را عوض کنید. اگر در `.env` متغیر `KATA_OWNER_PASSWORD` بگذارید، همان رمز در اولین اجرا استفاده می‌شود.
 
-## تفاوت‌ها با Aral-Panel
+## نصب سریع روی Katabump
 
-| موضوع | Aral-Panel | KATA Panel (KataBump Edition) |
-| --- | --- | --- |
-| اجرا | Docker + nginx + Xray محلی | یک پروسه Python روی یک پورت عمومی |
-| هسته Xray | داخل کانتینر اجرا می‌شود | فقط روی نود بیرونی شما (VPS) |
-| اسکنر IP تمیز | دارد | حذف شده (اسکن پورت در Katabump ممنوع است) |
-| دیتابیس | SQLite / PostgreSQL | فقط SQLite در `./data` |
-| وابستگی‌ها | bcrypt، PyJWT، asyncpg و ... | فقط FastAPI، Uvicorn، SQLAlchemy، aiosqlite، Pydantic، python-dotenv |
-| پورت | پورت پلتفرم + پورت‌های داخلی | تشخیص خودکار `SERVER_PORT` / `PORT` / `ALLOCATION_PORT` / `NODE_PORT` |
-| پیش‌فرض‌ها | ۵۰ لوکیشن فعال | ۱۲ لوکیشن، چندلوکیشنی خاموش |
-| تمدید | ندارد | شمارشگر ۴روزه + دکمه تمدید |
-| ورود خودکار | پیش‌فرض روشن | پیش‌فرض خاموش (`KATA_AUTO_LOGIN=false`)؛ نام کاربری و رمز پیش‌فرض `admin` |
-| تم‌ها | یک تم | ۵ تم هم‌خانواده با همان طراحی |
+1. در `dashboard.katabump.com` یک سرور رایگان بسازید:
+   - برای نسخه پایتون: نوع **Python**
+   - برای نسخه Node.js: نوع **Node.js**
+2. در `control.katabump.com` → تب **Files** فایل زیپ مربوطه را آپلود کنید:
+   - `releases/kata-panel-python-server.zip` برای سرور Python
+   - `releases/kata-panel-nodejs-server.zip` برای سرور Node.js
+3. روی زیپ **Unarchive** بزنید. باید `app.py` (نسخه پایتون) یا `index.js` و `package.json` (نسخه Node.js) مستقیماً در `/home/container` باشند.
+4. تب **Startup**:
+   - پایتون: مقدار **PY FILE** پیش‌فرض `app.py` است؛ نیازی به تغییر نیست.
+   - Node.js: نقطه ورود `index.js` است (`npm start` هم همان را اجرا می‌کند).
+5. **Start** را بزنید و چند ثانیه صبر کنید تا `sing-box` دانلود شود و پنل بالا بیاید.
+6. از تب **Settings** سرور، IP و پورت عمومی را بردارید و باز کنید: `http://IP:PORT`
+7. با `admin` / `admin` وارد شوید. ۱۰ کانفیگ پیش‌فرض از قبل ساخته شده‌اند و کاربر نمونه `kata_user1` هم آماده است.
+8. در صفحه **کاربران** روی «ساب» بزنید و لینک اشتراک (links / Clash / Sing-box) را در v2rayN، v2rayNG، Hiddify، Clash Meta یا Sing-box وارد کنید.
 
-## نصب سریع روی KataBump (خلاصه)
-
-راهنمای کامل و قدم‌به‌قدم: **[docs/KATABUMP_GUIDE.md](docs/KATABUMP_GUIDE.md)**
-
-1. در `dashboard.katabump.com` یک سرور **Python** بسازید.
-2. فایل زیپ آپلود را بسازید: `python scripts/build_zip.py` (خروجی: `dist/kata-panel-katabump.zip`).
-3. در `control.katabump.com` → تب **Files** زیپ را آپلود و Unarchive کنید. باید `app.py`، `main.py`، `requirements.txt`، `kata/` و `web/` مستقیماً در ریشه `/home/container` باشند (نه داخل پوشه `kata-main`).
-4. در تب **Startup** مقدار **PY FILE** به‌صورت پیش‌فرض `app.py` است و نیازی به تغییر ندارد. (`main.py` هم به‌عنوان جایگزین کار می‌کند.) نسخه Python را ۳٫۱۱ یا ۳٫۱۲ (یا پیش‌فرض ۳٫۱۴) بگذارید.
-5. (اختیاری) فایل `.env` را از روی `.env.example` بسازید و `KATA_OWNER_PASSWORD` را عوض کنید. پیش‌فرض نام کاربری و رمز هر دو `admin` است.
-6. **Start** را بزنید. در کنسول منتظر نصب خودکار وابستگی‌ها و پیام `listening on 0.0.0.0:PORT` بمانید.
-7. آدرس عمومی و پورت را از **Settings** سرور بردارید و `http://IP:PORT` را باز کنید.
-8. وارد شوید، رمز را عوض کنید، یک **نود بیرونی** بسازید، عامل نود را روی VPS اجرا کنید و اینباندها را به آن وصل کنید.
+راهنمای کامل: **[docs/KATABUMP_GUIDE.md](docs/KATABUMP_GUIDE.md)**
 
 ## اجرای لوکال
+
+پایتون:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-KATA_DATA_DIR=./data PORT=3000 KATA_OWNER_PASSWORD=test-pass-123 .venv/bin/python main.py
+KATA_DATA_DIR=./data PORT=3000 .venv/bin/python main.py
 ```
 
-سپس `http://localhost:3000` را باز کنید. پیش‌فرض نام کاربری و رمز هر دو `admin` است.
+Node.js (بدون هیچ وابستگی npm):
+
+```bash
+cd nodejs
+KATA_DATA_DIR=../data PORT=3000 node index.js
+```
+
+سپس `http://localhost:3000` را باز کنید. ورود: `admin` / `admin`.
+
+## ساخت دوباره زیپ‌ها
+
+```bash
+python scripts/build_zip.py
+```
+
+خروجی‌ها در پوشه `releases/` ساخته می‌شوند.
 
 ## متغیرهای محیطی مهم
 
 | متغیر | پیش‌فرض | توضیح |
 | --- | --- | --- |
-| `SERVER_PORT` / `PORT` / `ALLOCATION_PORT` / `NODE_PORT` | تشخیص خودکار، در غیر این صورت `3000` | پورت عمومی که کانتینر باید روی آن گوش بدهد |
-| `KATA_DATA_DIR` | `./data` | محل SQLite، کلید امضا و کانفیگ خروجی |
+| `SERVER_PORT` / `PORT` / `ALLOCATION_PORT` / `NODE_PORT` | تشخیص خودکار، در غیر این صورت `3000` | پورت عمومی که پنل و کانفیگ‌ها روی آن کار می‌کنند |
+| `KATA_DATA_DIR` | `./data` | محل SQLite (پایتون) یا `kata.json` (Node.js)، هسته و گواهی |
 | `KATA_OWNER_USERNAME` | `admin` | نام کاربری مالک در اولین اجرا |
 | `KATA_OWNER_PASSWORD` | `admin` | رمز مالک در اولین اجرا |
-| `KATA_AUTO_LOGIN` | `false` | اگر `true` باشد، اولین بازدید به‌صورت خودکار وارد می‌شود (روی URL عمومی روشن نکنید) |
-| `KATA_SERVER_ADDRESS` | `127.0.0.1` | آدرس پیش‌فرض کانفیگ‌ها فقط وقتی نودی متصل نیست |
-| `KATA_PUBLIC_DOMAIN` | خالی | دامنه عمومی پنل برای نمایش (مثلاً `panel.kdns.fr`) |
+| `KATA_SECRET_KEY` | خودکار | کلید امضای توکن‌ها (فقط نسخه پایتون؛ Node.js خودش می‌سازد) |
+| `KATA_SERVER_ADDRESS` | خالی | آدرس جایگزین؛ هاست‌های `@auto` از آدرس و پورت باز کردن پنل استفاده می‌کنند |
+| `KATA_HY2_SNI` | `www.google.com` | SNI کانفیگ Hysteria2 |
+| `KATA_SHADOWTLS_SNI` | `www.microsoft.com` | SNI کانفیگ ShadowTLS |
+| `KATA_SINGBOX_VERSION` | `1.11.15` | نسخه هسته دانلودی |
+| `KATA_SINGBOX_BINARY` | خالی | مسیر دستی فایل `sing-box` (اختیاری) |
 | `KATA_RENEW_DAYS` | `4` | طول بازه تمدید پلن رایگان |
-| `KATA_SECRET_KEY` | خودکار | کلید امضای توکن‌ها؛ در غیر این صورت در `data/secret.key` ساخته می‌شود |
-| `KATA_AUTO_SETUP` | `true` | ساخت خودکار مالک، گروه، ۱۲ اینباند و کاربر نمونه در اولین اجرا |
-| `KATA_FIRST_USER` | `kata_user1` | نام کاربر نمونه |
-| `KATA_SUB_TITLE` | `KATA Subscription` | عنوان پیش‌فرض اشتراک |
-| `KATA_SUB_PATH_PREFIX` | `/sub` | پیشوند مسیر اشتراک |
-| `KATA_SCHEDULER_INTERVAL` | `30` | فاصله اجرای زمان‌بند (ثانیه) |
 
-متغیرهای نود بیرونی (روی VPS، نه Katabump): `KATA_PANEL_URL`، `KATA_NODE_NAME`، `KATA_NODE_ID`، `KATA_NODE_SECRET`، `XRAY_BINARY`، `KATA_AGENT_DIR`، `KATA_AGENT_INTERVAL`.
+## نکات مهم
 
-## مسیرهای API
-
-- `GET /health` ، `GET /healthz`
-- `POST /api/auth/login` ، `POST /api/auth/logout` ، `POST /api/auth/password` ، `GET /api/auth/me`
-- `GET/POST/PATCH/DELETE /api/users...` ، `/api/groups...` ، `/api/inbounds...` ، `/api/hosts...` ، `/api/locations` ، `/api/nodes...` ، `/api/admins...` ، `/api/api-keys...`
-- `GET/PATCH /api/settings` ، `GET /api/system/stats`
-- `GET /api/runtime` ، `POST /api/runtime/renew` (مالک) ، `GET /api/core/config` ، `POST /api/core/refresh` ، `GET /api/nodes/{id}/edge`
-- `GET /sub/{token}` و `/sub/{token}/clash` ، `/sing-box` ، `/xray` ، `/links_plain` ، `/info`
-- عامل نود: `GET /agent/v1/config` ، `POST /agent/v1/usage` ، `POST /agent/v1/heartbeat` (با هدرهای `X-Kata-Node`، `X-Kata-Timestamp`، `X-Kata-Signature`)
-- کلید API: هدر `X-API-Key: kata_...` یا `Authorization: Bearer kata_...`
-- مسیر `/api/scanner` وجود ندارد و ۴۰۴ برمی‌گرداند.
+- **Katabump داده را بعد از ری‌بیلد نگه نمی‌دارد**؛ در صورت ساخت دوباره سرور، داده‌ها و `data/` پاک می‌شوند. کانفیگ‌ها با `@auto` آدرس و پورت فعلی پنل را می‌گیرند.
+- اگر از نسخه قدیمی (کنترل‌پلین با نود بیرونی) آپدیت می‌کنید، هسته محلی اینباندهای پیش‌فرض را خودکار به حالت جدید منتقل می‌کند. برای شروع تمیز، پوشه `data/` را حذف و سرور را Restart کنید.
+- کانفیگ‌های WS، HTTPUpgrade، gRPC، Trojan-WS، Shadowsocks، SOCKS5 و HTTP بدون TLS روی پورت عمومی کار می‌کنند (چون دامنه و گواهی ندارید). Hysteria2 و ShadowTLS از TLS استفاده می‌کنند.
+- برای Hysteria2 باید UDP روی پورت عمومی در دسترس باشد؛ اگر شبکه شما UDP را می‌بندد، از VLESS/VMess/Trojan استفاده کنید.
+- طبق AUP کاتابامپ، استفاده از هاست به‌عنوان ترافیک‌رله/پروکسی ممکن است خلاف قوانین آن باشد؛ مسئولیت رعایت قوانین ارائه‌دهنده با شماست.
+- صفحه «نودها» برای نود بیرونی Xray (اختیاری) باقی مانده است؛ برای کار عادی نیازی به آن نیست.
 
 ## ساختار پروژه
 
+```text
+app.py / main.py / kata/ / web/ / assets/   نسخه پایتون (ریشه)
+nodejs/index.js / nodejs/package.json       نسخه Node.js (تک‌فایلی، بدون وابستگی npm)
+releases/kata-panel-python-server.zip       زیپ آماده سرور پایتون
+releases/kata-panel-nodejs-server.zip       زیپ آماده سرور Node.js
+scripts/build_zip.py                        ساخت هر دو زیپ
+docs/KATABUMP_GUIDE.md                      راهنمای کامل
 ```
-app.py                   نقطه ورود پیش‌فرض Katabump (PY FILE = app.py)
-main.py                  نقطه ورود جایگزین (همان کار را می‌کند)
-kata/
-  config.py              تنظیمات، تشخیص پورت و سقف‌های پلن رایگان
-  security.py            PBKDF2، توکن HMAC، کلید API و امضای نود (بدون bcrypt/PyJWT)
-  db.py                  مدل‌های SQLAlchemy (SQLite)
-  scheduler.py           ریست مصرف، انقضا، حذف خودکار، وضعیت نودها
-  main.py                اپ FastAPI، یادگیری آدرس پنل، اجرای تک‌پورت
-  api/                   مسیرهای REST، اشتراک، عامل نود و runtime
-  core/
-    autoboot.py          راه‌اندازی اولیه، ۱۲ اینباند، ۱۲ لوکیشن پیش‌فرض
-    endpoints.py         ساخت Endpoint از اینباند/هاست/نود
-    links.py             خروجی VLESS/VMess/Trojan/SS و Clash/Sing-box/Xray
-    subscription.py      ساخت اشتراک و هدرها
-    locations.py         مدیریت لوکیشن‌ها و هاست‌های @node
-    xray.py              ساخت JSON کامل Xray برای نود بیرونی
-    agent.py             عامل نود روی VPS (اجرای Xray و گزارش مصرف)
-web/                     رابط کاربری مستقل (HTML/CSS/JS)
-docs/KATABUMP_GUIDE.md   راهنمای کامل استقرار و نود بیرونی
-scripts/build_zip.py     ساخت زیپ آپلود برای تب Files
-```
-
-## امنیت
-
-- روی URL عمومی `KATA_AUTO_LOGIN=true` نگذارید.
-- رمز پیش‌فرض `admin` است؛ بلافاصله از تنظیمات عوض کنید یا از اول `KATA_OWNER_PASSWORD` قوی بگذارید.
-- `.env`، `data/` و کلیدهای API را در گیت‌هاب قرار ندهید (در `.gitignore` هستند).
-- پورت خام Katabump معمولاً HTTP است؛ رمز قوی و عدم اشتراک لینک پنل را جدی بگیرید. برای دسترسی مطمئن‌تر می‌توانید پنل را پشت دامنه/HTTPS خودتان قرار دهید، ولی خود پنل را روی Katabump به تانل وصل نکنید.
-- هیچ‌وقت Xray، TUIC/Hysteria/WireGuard یا تانل روی Katabump اجرا نکنید؛ طبق AUP ممنوع است.
-
-## اعتبار و لایسنس
-
-ساختار، داده‌ها و طراحی ظاهری از [aralproxy/Aral-Panel](https://github.com/aralproxy/Aral-Panel) الگو گرفته است. این نسخه مستقل برای KataBump بازنویسی و سبک‌سازی شده و تحت لایسنس MIT منتشر می‌شود؛ فایل [LICENSE.md](LICENSE.md).

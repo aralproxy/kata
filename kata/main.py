@@ -21,7 +21,9 @@ from kata.api import (
 )
 from kata.api.admin_api import ensure_defaults
 from kata.config import settings
+from kata.core import singbox
 from kata.core.autoboot import auto_bootstrap, learn_panel_origin
+from kata.core.mux import start_mux
 from kata.core.xray import refresh_local_config
 from kata.db import SessionLocal, init_db
 from kata.scheduler import scheduler_loop
@@ -37,6 +39,7 @@ _last_origin: tuple[str, int, str] | None = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    await asyncio.to_thread(singbox.ensure_started)
     async with SessionLocal() as session:
         await ensure_defaults(session)
         await auto_bootstrap(session)
@@ -50,6 +53,7 @@ async def lifespan(app: FastAPI):
             await task
         except asyncio.CancelledError:
             pass
+        singbox.stop_runtime()
 
 
 def create_app() -> FastAPI:
@@ -138,10 +142,23 @@ def _bind_socket(host: str, port: int) -> socket.socket:
 async def _serve() -> None:
     import uvicorn
 
+    # The panel HTTP server always stays on loopback.  The public port is owned
+    # by the TCP multiplexer, which also forwards proxy paths to sing-box.
+    internal_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    internal_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    internal_sock.bind(("127.0.0.1", 0))
+    internal_sock.listen(256)
+    internal_sock.setblocking(False)
+    internal_port = internal_sock.getsockname()[1]
+    try:
+        mux_server = await start_mux(settings.host, settings.port, internal_port)
+    except OSError as exc:
+        internal_sock.close()
+        raise SystemExit(f"[kata] cannot listen on {settings.host}:{settings.port} ({exc})") from None
     config = uvicorn.Config(
         "kata.main:app",
-        host=settings.host,
-        port=settings.port,
+        host="127.0.0.1",
+        port=internal_port,
         proxy_headers=settings.trusted_proxy_headers,
         forwarded_allow_ips="*" if settings.trusted_proxy_headers else "127.0.0.1",
         log_level="debug" if settings.debug else "info",
@@ -152,15 +169,15 @@ async def _serve() -> None:
         backlog=256,
     )
     server = uvicorn.Server(config)
-    try:
-        sock = _bind_socket(settings.host, settings.port)
-    except OSError as exc:
-        raise SystemExit(f"[kata] cannot listen on {settings.host}:{settings.port} ({exc})") from None
     logger.info(
         "KATA Panel %s (%s) listening on %s:%s — data=%s",
         __version__, EDITION, settings.host, settings.port, settings.data_dir,
     )
-    await server.serve(sockets=[sock])
+    try:
+        await server.serve(sockets=[internal_sock])
+    finally:
+        mux_server.close()
+        await mux_server.wait_closed()
 
 
 def run() -> None:

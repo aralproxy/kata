@@ -24,8 +24,8 @@ const STATUS_FA = {
 const STATUS_CLASS = {
   active: 'ok', connected: 'ok', disabled: 'bad', limited: 'warn', expired: 'bad', on_hold: 'warn', error: 'bad', connecting: 'warn',
 };
-const PROTOCOLS = ['vless', 'vmess', 'trojan', 'shadowsocks'];
-const NETWORKS = ['tcp', 'ws', 'httpupgrade', 'grpc', 'xhttp', 'h2'];
+const PROTOCOLS = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'shadowtls', 'socks', 'http'];
+const NETWORKS = ['tcp', 'udp', 'ws', 'httpupgrade', 'grpc', 'xhttp', 'h2'];
 const SECURITIES = ['none', 'tls', 'reality'];
 const RESET_FA = { no_reset: 'بدون ریست', daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه' };
 const ROLE_FA = { owner: 'مالک', admin: 'مدیر', reseller: 'نماینده' };
@@ -580,7 +580,7 @@ VIEWS.locations = async () => {
     <td><div class="row-actions"><button class="btn ghost small" onclick="A.editLocation(${idx})">ویرایش</button>
       <button class="btn danger small" onclick="A.delLocation(${idx})">حذف</button></div></td></tr>`).join('');
   setView(`<div class="panel"><h3 class="panel-title"><span class="bar"></span>حالت مولتی لوکیشن</h3>
-      <p class="muted" style="font-size:12px;line-height:1.9">برای هر لوکیشن فعال، ${data.per_location} کانفیگ روی پورت 443 با TLS ساخته می‌شود (VLESS / VMess / Trojan روی WS، HTTPUpgrade و XHTTP). کانفیگ‌های قبلی روی 443 دست‌نخورده می‌مانند. برای هر لوکیشن فعال، ${data.per_location} کانفیگ روی پورت ۴۴۳ با TLS ساخته می‌شود. اگر آدرس اختصاصی وارد نکنید، از آدرس نود متصل به اینباند (<span class="mono">@node</span>) استفاده می‌شود. در پلن رایگان حالت چندلوکیشنی به‌صورت پیش‌فرض خاموش است تا پنل سبک بماند.</p>
+      <p class="muted" style="font-size:12px;line-height:1.9">برای هر لوکیشن فعال، ${data.per_location} کانفیگ روی همان پورت عمومی پنل ساخته می‌شود (VLESS WS، VMess WS، VLESS HTTPUpgrade/gRPC، Trojan WS، Hysteria2، ShadowTLS، Shadowsocks، SOCKS5 و HTTP). اگر آدرس اختصاصی وارد نکنید، از آدرس همین پنل (<span class="mono">@auto</span>) استفاده می‌شود. در پلن رایگان حالت چندلوکیشنی به‌صورت پیش‌فرض خاموش است تا پنل سبک بماند.</p>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="multi-location-toggle" ${data.multi_location ? 'checked' : ''}/> حالت مولتی لوکیشن فعال باشد</label>
       <div class="muted" style="font-size:12px;margin-top:8px">مجموع کانفیگ‌های پیش‌فرض با تنظیمات فعلی: ${data.total_configs}</div></div>
     <div class="section-head"><h3>کشورها / لوکیشن‌ها</h3></div>
@@ -620,8 +620,8 @@ VIEWS.kata = async () => {
     </div>
     <div class="grid cols-2" style="margin-top:12px">
       <div class="panel"><h3 class="panel-title"><span class="bar"></span>قوانین Katabump و معماری این نسخه</h3>
-        <div class="notice warn"><b>این پنل فقط کنترل‌پلین است.</b> روی کانتینر Katabump هیچ Xray، تانل، پروکسی، VPN یا اسکنری اجرا نمی‌شود. کانفیگ‌ها به نود بیرونی خودتان (VPS) اشاره می‌کنند و عامل نود از راه API امضاشده کانفیگ و مصرف را جابه‌جا می‌کند.</div>
-        <div class="notice" style="margin-top:8px">طبق <a href="https://legal.katabump.com/acceptable-use" target="_blank" rel="noopener">AUP</a> استفاده از هاست به‌عنوان ترافیک‌رله/پروکسی/تانل، اسکن پورت، فروش یا واگذاری منابع Katabump و چند سرویس رایگان با یک حساب ممنوع است. این پنل عمداً اسکنر IP و اجرای محلی Xray را حذف کرده تا داخل محدوده مجاز بماند.</div>
+        <div class="notice warn"><b>هسته محلی sing-box فعال است.</b> کانفیگ‌ها روی همان پورت عمومی پنل کار می‌کنند (VLESS WS، VMess WS، VLESS HTTPUpgrade/gRPC، Trojan WS، Hysteria2، ShadowTLS+VLESS، Shadowsocks، SOCKS5 و HTTP Proxy). اگر هاست را روی نود بیرونی تنظیم کنید، آن اینباند روی نود بیرونی اجرا می‌شود.</div>
+        <div class="notice" style="margin-top:8px">اجرای هسته پروکسی روی Katabump ممکن است با <a href="https://legal.katabump.com/acceptable-use" target="_blank" rel="noopener">AUP</a> آن سازگار نباشد؛ مسئولیت رعایت قوانین ارائه‌دهنده با شماست. اسکنر IP در این پنل حذف شده است.</div>
         <div class="notice ok" style="margin-top:8px">پلن رایگان: ۳۰۸ مگابایت رم، ۷۱۶ مگابایت دیسک، ۲۵٪ CPU، حداکثر ۱ سرویس رایگان برای هر حساب/خانوار و تمدید دستی هر ۴ روز. بدون دیتابیس مدیریت‌شده و بدون بکاپ.</div>
       </div>
       <div class="panel"><h3 class="panel-title"><span class="bar"></span>مشخصات کانتینر</h3>
@@ -629,6 +629,7 @@ VIEWS.kata = async () => {
           <div class="kv"><span>آدرس پنل</span><span>${esc(n.panel_url || '—')}</span></div>
           <div class="kv"><span>پورت گوش‌دادن</span><span>${esc(String(n.listen_port || '—'))}</span></div>
           <div class="kv"><span>آدرس پیش‌فرض کانفیگ‌ها</span><span>${esc(n.proxy_address || '—')}</span></div>
+          <div class="kv"><span>هسته محلی</span><span>${rt.core ? (rt.core.running ? 'RUNNING' : (rt.core.installed ? 'STOPPED' : 'NOT INSTALLED')) : '—'}${rt.core && rt.core.error ? ` · ${esc(rt.core.error)}` : ''}</span></div>
           <div class="kv"><span>نودهای بیرونی</span><span>${connected} / ${nodes.length} CONNECTED</span></div>
           <div class="kv"><span>نسخه</span><span>${esc(rt.edition || '')} · V${esc(rt.version || '')}</span></div>
           <div class="kv"><span>ذخیره‌سازی</span><span>SQLite · ./data</span></div>
@@ -639,13 +640,12 @@ VIEWS.kata = async () => {
         </div>
       </div>
     </div>
-    <div class="panel" style="margin-top:12px"><h3 class="panel-title"><span class="bar"></span>راه‌اندازی در ۶ قدم</h3>
+    <div class="panel" style="margin-top:12px"><h3 class="panel-title"><span class="bar"></span>راه‌اندازی در ۵ قدم</h3>
       <ol class="steps">
-        <li><b>نود بیرونی بسازید:</b> در صفحه «نودها» یک نود با آدرس عمومی VPS خودتان بسازید و secret را کپی کنید.</li>
-        <li><b>عامل نود را روی VPS اجرا کنید:</b> دستور صفحه نودها را روی سرور خودتان (نه Katabump) اجرا کنید تا Xray و آمار مصرف همگام شوند.</li>
-        <li><b>اینباندها را به نود وصل کنید:</b> در «اینباندها» هر اینباند را ویرایش کنید و نود را انتخاب کنید؛ هاست‌های <span class="mono">@node</span> خودکار به آدرس نود اشاره می‌کنند.</li>
-        <li><b>هاست را بررسی کنید:</b> اگر دامنه یا SNI اختصاصی دارید در «هاست‌ها» آدرس و SNI را جای <span class="mono">@node</span> بگذارید. پورت پیش‌فرض ۴۴۳/TLS است.</li>
-        <li><b>کاربر و اشتراک:</b> کاربر بسازید و لینک اشتراک (links / Clash / Sing-box / Xray) را کپی کنید. سرویس اشتراک روی همین پنل Katabump می‌ماند.</li>
+        <li><b>سرور را استارت کنید:</b> در اولین اجرا پنل هسته sing-box را خودکار دانلود و اجرا می‌کند و ۱۰ کانفیگ پیش‌فرض آماده است.</li>
+        <li><b>آدرس و پورت را بردارید:</b> از تب Settings کاتابمپ IP و پورت عمومی را بردارید. کانفیگ‌ها با آدرس <span class="mono">@auto</span> همان آدرس و پورت را استفاده می‌کنند.</li>
+        <li><b>کاربر بسازید:</b> در «کاربران» یک کاربر بسازید؛ به‌صورت پیش‌فرض در گروه «Kata Default» با همه پروتکل‌ها قرار می‌گیرد.</li>
+        <li><b>لینک اشتراک را کپی کنید:</b> در صفحه کاربر روی «اشتراک» بزنید و لینک links / Clash / Sing-box را در برنامه (v2rayN، Hiddify، Clash Meta، Sing-box) وارد کنید.</li>
         <li><b>تمدید ۴روزه:</b> هر ۴ روز سرور را از داشبورد Katabump تمدید کنید و اینجا «تمدید کردم» را بزنید تا شمارشگر به‌روز شود.</li>
       </ol>
     </div>`);
@@ -704,7 +704,7 @@ VIEWS.settings = async () => {
     <div class="panel"><h3 class="panel-title"><span class="bar"></span>تنظیمات عمومی</h3>
       <form id="settings-form">
         <div class="field"><label>آدرس پیش‌فرض کانفیگ‌ها (پشتیبان؛ هاست‌های @node از نود می‌آیند)</label><input class="input" name="server_address" value="${esc(settings.server_address)}" ${isOwner ? '' : 'disabled'} /></div>
-        <div class="notice" style="margin-bottom:12px">این نسخه روی Katabump فقط پنل است و Xray محلی اجرا نمی‌کند. برای لینک‌های درست، اینباندها را به نود بیرونی وصل کنید یا این آدرس را دامنه/IP سرور Xray خودتان بگذارید.</div>
+        <div class="notice" style="margin-bottom:12px">این آدرس فقط وقتی استفاده می‌شود که هاست روی <span class="mono">@auto</span> باشد و آدرس پنل هم شناسایی نشده باشد. معمولاً نیازی به تغییر نیست؛ هاست‌های پیش‌فرض خودکار از آدرس و پورت باز کردن پنل استفاده می‌کنند.</div>
         <div class="field"><label>عنوان پیش‌فرض اشتراک</label><input class="input" name="sub_title" value="${esc(settings.sub_title)}" ${isOwner ? '' : 'disabled'} /></div>
         <div class="field"><label>لینک پشتیبانی</label><input class="input" name="support_url" value="${esc(settings.support_url || '')}" ${isOwner ? '' : 'disabled'} /></div>
         <div class="field"><label>فاصله به‌روزرسانی اشتراک (ساعت)</label><input class="input" name="sub_update_interval_hours" type="number" min="1" value="${settings.sub_update_interval_hours}" ${isOwner ? '' : 'disabled'} /></div>
@@ -833,7 +833,7 @@ A.editInbound = (id) => {
     <div class="row-2">
       <div class="field"><label>امنیت</label>${selectHtml('security', SECURITIES, i ? i.security : 'none')}</div>
       <div class="field"><label>نود بیرونی</label>${selectHtml('node_id', nodes.map((n) => [n.id, n.name]), defaultNode, true)}</div></div>
-    <div class="hint-box" style="margin-bottom:12px">برای اجرای واقعی کانفیگ، نود را انتخاب کنید. «—» یعنی اینباند فقط در خروجی JSON می‌آید و روی Katabump اجرا نمی‌شود.</div>
+    <div class="hint-box" style="margin-bottom:12px">بدون نود، اینباند روی هسته محلی همین سرور اجرا می‌شود. برای Hysteria2 پورت روی پورت عمومی پنل (UDP) تنظیم می‌شود. اگر نود بیرونی انتخاب کنید، اینباند روی آن اجرا می‌شود.</div>
     <div class="field"><label>نام نمایشی</label><input class="input" name="remark" value="${esc(i ? i.remark || '' : '')}" /></div>
     <div class="field"><label>streamSettings (JSON) — مثلاً tlsSettings / realitySettings / wsSettings</label>
       <textarea class="input" name="stream_settings" rows="3" dir="ltr">${esc(JSON.stringify(i ? i.stream_settings : {}, null, 1))}</textarea></div>
@@ -977,7 +977,7 @@ A.exportConfig = async () => {
   try {
     const res = await api('/api/core/config');
     const json = JSON.stringify(res.config, null, 2);
-    openModal('خروجی Xray (نود بیرونی)', `<div class="hint-box" style="margin-bottom:12px">این JSON برای اجرای Xray روی سرور بیرونی خودتان است و در Katabump اجرا نمی‌شود. نسخه: <b dir="ltr">${esc(res.version)}</b></div>
+    openModal('خروجی Xray (نود بیرونی)', `    <div class="hint-box" style="margin-bottom:12px">این JSON برای اجرای Xray روی سرور بیرونی خودتان است (اختیاری). هسته محلی از sing-box استفاده می‌کند. نسخه: <b dir="ltr">${esc(res.version)}</b></div>
       <textarea class="input" rows="14" dir="ltr" spellcheck="false" readonly>${esc(json)}</textarea>`, async () => {});
     setTimeout(() => {
       const btn = document.querySelector('#modal-form button[type=submit]'); if (btn) btn.textContent = 'بستن';
