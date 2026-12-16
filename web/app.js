@@ -234,7 +234,7 @@ function renderSetup() {
 function renderLogin() {
   const hint = state.loginHint
     ? `<div class="hint-box">ورود خودکار انجام نشد. نام کاربری و رمز: <b dir="ltr">${esc(state.loginHint)}</b> — بعد از ورود، از تنظیمات رمز را عوض کنید.</div>`
-    : `<div class="notice" style="margin-bottom:12px">رمز اولیه مالک در <b>کنسول Katabump</b> (تب Console) یا فایل <code>data/initial_credentials.txt</code> است. اگر متغیر <code>KATA_OWNER_PASSWORD</code> گذاشته باشید، همان رمز معتبر است.</div>`;
+    : `<div class="notice" style="margin-bottom:12px">ورود پیش‌فرض: نام کاربری <b dir="ltr">admin</b> و رمز عبور <b dir="ltr">admin</b>. اگر در <code>.env</code> متغیر <code>KATA_OWNER_PASSWORD</code> گذاشته باشید، همان رمز معتبر است. بعد از ورود رمز را از تنظیمات عوض کنید.</div>`;
   authScreen('ورود به پنل', 'برای مدیریت کانفیگ‌ها، کاربران و اشتراک‌ها وارد شوید.', `${hint}<form id="login-form" class="auth-form">
     <div class="field"><label>نام کاربری</label><input class="input" name="username" autocomplete="username" required /></div>
     <div class="field"><label>رمز عبور</label><input class="input" name="password" type="password" autocomplete="current-password" required /></div>

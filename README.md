@@ -41,7 +41,7 @@
 | پورت | پورت پلتفرم + پورت‌های داخلی | تشخیص خودکار `SERVER_PORT` / `PORT` / `ALLOCATION_PORT` / `NODE_PORT` |
 | پیش‌فرض‌ها | ۵۰ لوکیشن فعال | ۱۲ لوکیشن، چندلوکیشنی خاموش |
 | تمدید | ندارد | شمارشگر ۴روزه + دکمه تمدید |
-| ورود خودکار | پیش‌فرض روشن | پیش‌فرض خاموش (`KATA_AUTO_LOGIN=false`)؛ رمز اولیه تصادفی در کنسول |
+| ورود خودکار | پیش‌فرض روشن | پیش‌فرض خاموش (`KATA_AUTO_LOGIN=false`)؛ نام کاربری و رمز پیش‌فرض `admin` |
 | تم‌ها | یک تم | ۵ تم هم‌خانواده با همان طراحی |
 
 ## نصب سریع روی KataBump (خلاصه)
@@ -52,7 +52,7 @@
 2. فایل زیپ آپلود را بسازید: `python scripts/build_zip.py` (خروجی: `dist/kata-panel-katabump.zip`).
 3. در `control.katabump.com` → تب **Files** زیپ را آپلود و Unarchive کنید. باید `app.py`، `main.py`، `requirements.txt`، `kata/` و `web/` مستقیماً در ریشه `/home/container` باشند (نه داخل پوشه `kata-main`).
 4. در تب **Startup** مقدار **PY FILE** به‌صورت پیش‌فرض `app.py` است و نیازی به تغییر ندارد. (`main.py` هم به‌عنوان جایگزین کار می‌کند.) نسخه Python را ۳٫۱۱ یا ۳٫۱۲ (یا پیش‌فرض ۳٫۱۴) بگذارید.
-5. (توصیه‌شده) فایل `.env` را از روی `.env.example` بسازید و `KATA_OWNER_PASSWORD` قوی بگذارید.
+5. (اختیاری) فایل `.env` را از روی `.env.example` بسازید و `KATA_OWNER_PASSWORD` را عوض کنید. پیش‌فرض نام کاربری و رمز هر دو `admin` است.
 6. **Start** را بزنید. در کنسول منتظر نصب خودکار وابستگی‌ها و پیام `listening on 0.0.0.0:PORT` بمانید.
 7. آدرس عمومی و پورت را از **Settings** سرور بردارید و `http://IP:PORT` را باز کنید.
 8. وارد شوید، رمز را عوض کنید، یک **نود بیرونی** بسازید، عامل نود را روی VPS اجرا کنید و اینباندها را به آن وصل کنید.
@@ -65,7 +65,7 @@ python3 -m venv .venv
 KATA_DATA_DIR=./data PORT=3000 KATA_OWNER_PASSWORD=test-pass-123 .venv/bin/python main.py
 ```
 
-سپس `http://localhost:3000` را باز کنید. اگر `KATA_OWNER_PASSWORD` ندهید، رمز تصادفی در ترمینال چاپ و در `data/initial_credentials.txt` ذخیره می‌شود.
+سپس `http://localhost:3000` را باز کنید. پیش‌فرض نام کاربری و رمز هر دو `admin` است.
 
 ## متغیرهای محیطی مهم
 
@@ -74,7 +74,7 @@ KATA_DATA_DIR=./data PORT=3000 KATA_OWNER_PASSWORD=test-pass-123 .venv/bin/pytho
 | `SERVER_PORT` / `PORT` / `ALLOCATION_PORT` / `NODE_PORT` | تشخیص خودکار، در غیر این صورت `3000` | پورت عمومی که کانتینر باید روی آن گوش بدهد |
 | `KATA_DATA_DIR` | `./data` | محل SQLite، کلید امضا و کانفیگ خروجی |
 | `KATA_OWNER_USERNAME` | `admin` | نام کاربری مالک در اولین اجرا |
-| `KATA_OWNER_PASSWORD` | تصادفی | رمز مالک در اولین اجرا؛ اگر خالی باشد رمز تصادفی در کنسول چاپ می‌شود |
+| `KATA_OWNER_PASSWORD` | `admin` | رمز مالک در اولین اجرا |
 | `KATA_AUTO_LOGIN` | `false` | اگر `true` باشد، اولین بازدید به‌صورت خودکار وارد می‌شود (روی URL عمومی روشن نکنید) |
 | `KATA_SERVER_ADDRESS` | `127.0.0.1` | آدرس پیش‌فرض کانفیگ‌ها فقط وقتی نودی متصل نیست |
 | `KATA_PUBLIC_DOMAIN` | خالی | دامنه عمومی پنل برای نمایش (مثلاً `panel.kdns.fr`) |
@@ -128,7 +128,7 @@ scripts/build_zip.py     ساخت زیپ آپلود برای تب Files
 ## امنیت
 
 - روی URL عمومی `KATA_AUTO_LOGIN=true` نگذارید.
-- رمز قوی با `KATA_OWNER_PASSWORD` بدهید یا رمز تصادفی کنسول را بردارید و بلافاصله از تنظیمات عوض کنید.
+- رمز پیش‌فرض `admin` است؛ بلافاصله از تنظیمات عوض کنید یا از اول `KATA_OWNER_PASSWORD` قوی بگذارید.
 - `.env`، `data/` و کلیدهای API را در گیت‌هاب قرار ندهید (در `.gitignore` هستند).
 - پورت خام Katabump معمولاً HTTP است؛ رمز قوی و عدم اشتراک لینک پنل را جدی بگیرید. برای دسترسی مطمئن‌تر می‌توانید پنل را پشت دامنه/HTTPS خودتان قرار دهید، ولی خود پنل را روی Katabump به تانل وصل نکنید.
 - هیچ‌وقت Xray، TUIC/Hysteria/WireGuard یا تانل روی Katabump اجرا نکنید؛ طبق AUP ممنوع است.

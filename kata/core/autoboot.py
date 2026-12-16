@@ -1,9 +1,8 @@
 """Zero-touch bootstrap for KATA Panel on KataBump.
 
 First boot creates:
-  - the owner account (KATA_OWNER_USERNAME / KATA_OWNER_PASSWORD, or a random
-    password printed once in the container console and stored in
-    data/initial_credentials.txt)
+  - the owner account (KATA_OWNER_USERNAME / KATA_OWNER_PASSWORD; both default
+    to "admin")
   - the "Kata Default" group with 12 ready-made configs (data only; nothing is
     executed inside the KataBump container)
   - one base host per config using the @node placeholder, so links follow the
@@ -273,31 +272,20 @@ async def auto_bootstrap(session: AsyncSession) -> None:
     if owner is None:
         username = (os.getenv("KATA_OWNER_USERNAME") or "admin").strip() or "admin"
         env_password = (os.getenv("KATA_OWNER_PASSWORD") or "").strip()
-        generated = not bool(env_password)
-        password = env_password or secrets.token_urlsafe(9)
+        password = env_password or "admin"
         owner = Admin(username=username, password_hash=hash_password(password), role="owner")
         session.add(owner)
         await session.commit()
         await session.refresh(owner)
-        if generated:
-            creds_path = settings.data_dir / "initial_credentials.txt"
-            try:
-                creds_path.write_text(
-                    f"KATA Panel initial owner credentials\nusername: {username}\npassword: {password}\n"
-                    "Change this password from Settings after the first login.\n",
-                    encoding="utf-8",
-                )
-                os.chmod(creds_path, 0o600)
-            except OSError:
-                pass
+        if env_password:
+            logger.info("Auto-created owner '%s' from KATA_OWNER_PASSWORD.", username)
+        else:
             logger.warning(
-                "Auto-created owner '%s' with generated password: %s (also saved to %s). Change it in Settings.",
-                username, password, creds_path,
+                "Auto-created owner '%s' with default password 'admin'. Change it in Settings.",
+                username,
             )
             if settings.auto_login:
                 await set_setting(session, "login_hint", f"{username} / {password}")
-        else:
-            logger.info("Auto-created owner '%s' from KATA_OWNER_PASSWORD.", username)
 
     panel_host = detect_env_domain()
     if panel_host and not await get_setting(session, "panel_host", None):
