@@ -50,8 +50,8 @@
 
 1. در `dashboard.katabump.com` یک سرور **Python** بسازید.
 2. فایل زیپ آپلود را بسازید: `python scripts/build_zip.py` (خروجی: `dist/kata-panel-katabump.zip`).
-3. در `control.katabump.com` → تب **Files** زیپ را آپلود و Unarchive کنید. باید `main.py`، `requirements.txt`، `kata/` و `web/` در ریشه `/home/container` باشند.
-4. در تب **Startup** مقدار **PY FILE** را `main.py` بگذارید و نسخه Python را ۳٫۱۱ یا ۳٫۱۲ انتخاب کنید.
+3. در `control.katabump.com` → تب **Files** زیپ را آپلود و Unarchive کنید. باید `app.py`، `main.py`، `requirements.txt`، `kata/` و `web/` مستقیماً در ریشه `/home/container` باشند (نه داخل پوشه `kata-main`).
+4. در تب **Startup** مقدار **PY FILE** به‌صورت پیش‌فرض `app.py` است و نیازی به تغییر ندارد. (`main.py` هم به‌عنوان جایگزین کار می‌کند.) نسخه Python را ۳٫۱۱ یا ۳٫۱۲ (یا پیش‌فرض ۳٫۱۴) بگذارید.
 5. (توصیه‌شده) فایل `.env` را از روی `.env.example` بسازید و `KATA_OWNER_PASSWORD` قوی بگذارید.
 6. **Start** را بزنید. در کنسول منتظر نصب خودکار وابستگی‌ها و پیام `listening on 0.0.0.0:PORT` بمانید.
 7. آدرس عمومی و پورت را از **Settings** سرور بردارید و `http://IP:PORT` را باز کنید.
@@ -103,7 +103,8 @@ KATA_DATA_DIR=./data PORT=3000 KATA_OWNER_PASSWORD=test-pass-123 .venv/bin/pytho
 ## ساختار پروژه
 
 ```
-main.py                  نقطه ورود برای Katabump (PY FILE = main.py)
+app.py                   نقطه ورود پیش‌فرض Katabump (PY FILE = app.py)
+main.py                  نقطه ورود جایگزین (همان کار را می‌کند)
 kata/
   config.py              تنظیمات، تشخیص پورت و سقف‌های پلن رایگان
   security.py            PBKDF2، توکن HMAC، کلید API و امضای نود (بدون bcrypt/PyJWT)

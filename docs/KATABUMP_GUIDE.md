@@ -80,13 +80,15 @@ python3 scripts/build_zip.py
 2. زیپ `kata-panel-katabump.zip` را با drag & drop آپلود کنید (سقف آپلود ۱۰۰ مگابایت).
 3. روی فایل زیپ راست‌کلیک کنید و **Unarchive** را بزنید.
 4. مطمئن شوید این موارد **در ریشه `/home/container`** هستند (نه داخل یک پوشه تودرتو):
-   - `main.py`
+   - `app.py`
    - `requirements.txt`
    - پوشه `kata/`
    - پوشه `web/`
 5. فایل زیپ را بعد از استخراج پاک کنید تا دیسک هدر نرود.
 
-اگر همه فایل‌ها داخل پوشه `kata/` یا `kata-panel/` استخراج شدند، آن‌ها را یک سطح بالا بیاورید تا `main.py` مستقیماً در ریشه باشد.
+**نکته مهم درباره ZIP گیت‌هاب:** فایل ZIP که با دکمه **Code → Download ZIP** گیت‌هاب می‌گیرید، همه فایل‌ها را داخل یک پوشه به نام `kata-main` می‌گذارد. اگر همان ZIP را در KataBump آپلود و Unarchive کنید، فایل‌ها در `/home/container/kata-main` قرار می‌گیرند و پنل خطای `Your app.py file was not found` می‌دهد. بعد از Unarchive وارد پوشه `kata-main` شوید، همه فایل‌ها و پوشه‌ها را انتخاب کنید و با **Move** به مسیر `/home/container` منتقل کنید؛ سپس پوشه خالی `kata-main` را حذف کنید. یا در کامپیوتر خودتان محتویات داخل `kata-main` را انتخاب و ZIP کنید (نه خود پوشه را) و همان را آپلود کنید.
+
+اگر از قبل پوشه‌هایی داخل `kata/` یا `kata-panel/` استخراج شده‌اند، آن‌ها را یک سطح بالا بیاورید تا `app.py` مستقیماً در ریشه باشد.
 
 ### ۴-۳) روش ب — آپلود با SFTP
 
@@ -96,7 +98,7 @@ python3 scripts/build_zip.py
    - Password: همان رمز حساب پنل
 2. در FileZilla (یا هر کلاینت SFTP) با پروتکل **SFTP** و پورت **2022** وصل شوید.
 3. محتویات پوشه پروژه (نه خود پوشه والا) را در `/home/container` آپلود کنید:
-   `main.py`، `requirements.txt`، `kata/`، `web/`، `docs/` و در صورت نیاز `.env`.
+   `app.py`، `main.py`، `requirements.txt`، `kata/`، `web/`، `docs/` و در صورت نیاز `.env`.
 4. `.venv`، `data/`، `.git/` و `dist/` را آپلود نکنید.
 
 ---
@@ -107,16 +109,16 @@ python3 scripts/build_zip.py
 
 | تنظیم | مقدار |
 | --- | --- |
-| Runtime / Python Version | **3.11** یا **3.12** (حداقل 3.10) |
-| **PY FILE** (Entry point) | `main.py` |
+| Runtime / Python Version | **3.11** یا **3.12** (پیش‌فرض ۳٫۱۴ هم باید کار کند) |
+| **PY FILE** (Entry point) | `app.py` (مقدار پیش‌فرض؛ نیازی به تغییر نیست) |
 | Additional Python Packages | خالی بگذارید (از `requirements.txt` نصب می‌شود) |
 
 **Save** را بزنید.
 
-اگر پنل شما به‌جای PY FILE «Startup Command» می‌خواهد، این را بگذارید:
+اگر PY FILE را قبلاً روی `main.py` گذاشته‌اید، آن هم کار می‌کند. اگر پنل شما به‌جای PY FILE «Startup Command» می‌خواهد، این را بگذارید:
 
 ```bash
-python /home/container/main.py
+python /home/container/app.py
 ```
 
 Katabump در اولین Start وابستگی‌های `requirements.txt` را خودکار با pip نصب می‌کند. این کار ممکن است ۱ تا ۳ دقیقه طول بکشد.
@@ -355,7 +357,7 @@ sudo ufw enable
 ## ۱۲) به‌روزرسانی پنل
 
 1. سورس جدید را از گیت‌هاب بگیرید یا زیپ بسازید.
-2. فایل‌های کد را جایگزین کنید (`kata/`، `web/`، `main.py`، `requirements.txt`) ولی **پوشه `data/` و فایل `.env` را پاک نکنید**.
+2. فایل‌های کد را جایگزین کنید (`kata/`، `web/`، `app.py`، `main.py`، `requirements.txt`) ولی **پوشه `data/` و فایل `.env` را پاک نکنید**.
 3. سرور را از Console **Restart** کنید.
 4. وابستگی‌های جدید خودکار نصب می‌شوند. اگر خطای ماژول دیدید، یک بار Stop و Start کنید.
 
@@ -393,6 +395,7 @@ sudo ufw enable
 
 | مشکل | علت محتمل | راه‌حل |
 | --- | --- | --- |
+| `Your app.py file was not found` | فایل‌ها داخل پوشه تودرتو (مثل `kata-main`) استخراج شده‌اند یا `app.py` در ریشه نیست | در Files وارد `/home/container` شوید و مطمئن شوید `app.py`، `requirements.txt`، `kata/` و `web/` مستقیم همان‌جا هستند؛ محتویات پوشه `kata-main` را یک سطح بالا بیاورید و پوشه خالی را حذف کنید. اگر در Startup مقدار PY FILE عوض شده، آن را `app.py` بگذارید |
 | `cannot listen on 0.0.0.0:PORT (Address already in use)` | پورت اشتباه یا سرویس دیگر روی همان پورت | `PORT` / `SERVER_PORT` را از تنظیمات سرور Katabump بردارید یا پورت تزریقی را دستی در `.env` بگذارید؛ سرور را Restart کنید |
 | `ModuleNotFoundError: No module named 'fastapi'` | `requirements.txt` در ریشه نیست یا نصب pip کامل نشده | مطمئن شوید `requirements.txt` در `/home/container` است؛ صبر کنید نصب تمام شود؛ دوباره Start کنید |
 | صفحه پنل باز نمی‌شود / تایم‌اوت | سرور Online نیست یا آدرس/پورت اشتباه است | در Console وضعیت Online و پیام `listening` را ببینید؛ آدرس را با `http://IP:PORT` (نه https) باز کنید |
@@ -418,8 +421,8 @@ sudo ufw enable
 
 ## ۱۶) چک‌لیست نهایی
 
-- [ ] سرور Python در Katabump ساخته شد و `main.py` در ریشه است.
-- [ ] `PY FILE = main.py` و نسخه Python 3.11/3.12 تنظیم شد.
+- [ ] سرور Python در Katabump ساخته شد و `app.py` و `requirements.txt` در ریشه `/home/container` هستند.
+- [ ] `PY FILE = app.py` (پیش‌فرض) است و نسخه Python 3.11/3.12/3.14 انتخاب شد.
 - [ ] `.env` با رمز قوی مالک ساخته شد (`KATA_AUTO_LOGIN=false`).
 - [ ] سرور Online است و `http://IP:PORT` باز می‌شود.
 - [ ] رمز مالک عوض شد و `data/initial_credentials.txt` حذف شد.

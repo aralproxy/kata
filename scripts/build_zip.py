@@ -4,7 +4,7 @@
 Usage:  python scripts/build_zip.py
 Output: dist/kata-panel-katabump.zip
 
-The archive contains the project root files (main.py, requirements.txt,
+The archive contains the project root files (app.py, main.py, requirements.txt,
 kata/, web/, docs/, ...) and excludes local data, virtual environments,
 caches, the reference clone and dist itself.
 """
@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "kata-panel-katabump.zip"
 INCLUDE = [
+    "app.py",
     "main.py",
     "requirements.txt",
     ".env.example",
@@ -49,7 +50,7 @@ def main() -> None:
             add_path(zf, ROOT / name)
     size_kb = OUT.stat().st_size / 1024
     print(f"Built {OUT} ({size_kb:.1f} KB)")
-    print("Upload it in control.katabump.com -> Files, then Unarchive it and set PY FILE = main.py")
+    print("Upload it in control.katabump.com -> Files, then Unarchive it into the server root.")
 
 
 if __name__ == "__main__":

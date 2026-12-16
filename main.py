@@ -1,4 +1,4 @@
-"""KataBump entry point: PY FILE = main.py in the Startup tab."""
+"""KataBump entry point alias. The default entry file is app.py."""
 
 from kata.main import run
 
